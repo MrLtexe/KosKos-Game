@@ -6,6 +6,10 @@ using UnityEngine;
 [CreateAssetMenu(fileName = "Loadout", menuName = "KosKos/Ability Loadout")]
 public class AbilityLoadout : ScriptableObject
 {
+    [Header("Temel Mekanikler")]
+    [Tooltip("Kılıç saldırısı (B.5). Kapalıysa bölüm kılıçsız başlar; bölüm içinde Sword Unlock Trigger ile açılabilir. Kapalıyken savuşturma da çalışmaz.")]
+    [SerializeField] private bool sword = true;
+
     [Header("Temel Mekanik Yükseltmeleri")]
     [Tooltip("Çift zıplama (B.2.1): havada bir kez daha zıplama.")]
     [SerializeField] private bool doubleJump;
@@ -26,6 +30,7 @@ public class AbilityLoadout : ScriptableObject
     [Tooltip("Manyetik Botlar (C): Q ile metal tavanda baş aşağı koşma ve metal duvarda duvar koşusu.")]
     [SerializeField] private bool magBoots;
 
+    public bool Sword => sword;
     public bool DoubleJump => doubleJump;
     public bool Phase => phase;
     public bool Parry => parry;

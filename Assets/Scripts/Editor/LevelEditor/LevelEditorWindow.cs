@@ -29,7 +29,10 @@ public class LevelEditorWindow : EditorWindow
     [MenuItem("KosKos/Level Editor")]
     private static void Open()
     {
-        GetWindow<LevelEditorWindow>("Level Editor");
+        // Inspector'ın yanına sekme olarak açılır (Inspector bulunamazsa normal pencere). Sekme sonra istenen yere sürüklenebilir
+        System.Type inspector = typeof(Editor).Assembly.GetType("UnityEditor.InspectorWindow");
+        if (inspector != null) GetWindow<LevelEditorWindow>("Level Editor", true, inspector);
+        else GetWindow<LevelEditorWindow>("Level Editor");
     }
 
     private void OnEnable()
@@ -38,6 +41,7 @@ public class LevelEditorWindow : EditorWindow
         EditorSceneManager.sceneOpened += OnSceneOpened;
         EditorApplication.hierarchyChanged += Revalidate;
         EditorApplication.playModeStateChanged += OnPlayModeChanged;
+        LevelGrid.Enable();
         Reload();
     }
 
@@ -47,6 +51,8 @@ public class LevelEditorWindow : EditorWindow
         EditorSceneManager.sceneOpened -= OnSceneOpened;
         EditorApplication.hierarchyChanged -= Revalidate;
         EditorApplication.playModeStateChanged -= OnPlayModeChanged;
+        LevelGrid.Active = false;
+        LevelGrid.Disable();
     }
 
     // Play'den çıkınca form yeniden okunur (Play sırasında boş tutulur)
@@ -67,6 +73,8 @@ public class LevelEditorWindow : EditorWindow
     private void Reload()
     {
         doc = EditorApplication.isPlayingOrWillChangePlaymode ? null : LevelDocument.FromActiveScene();
+        // Izgara çizgileri ve yapışma sadece bölüm sahnesinde
+        LevelGrid.Active = doc != null;
         testZoneIndex = 0;
         RefreshPalette();
         Revalidate();
@@ -107,6 +115,7 @@ public class LevelEditorWindow : EditorWindow
 
         DrawLevelHeader();
         scroll = EditorGUILayout.BeginScrollView(scroll);
+        DrawGridUnit();
         DrawPalette();
         EditorGUILayout.Space(8);
         EditorGUI.BeginChangeCheck();
@@ -121,6 +130,23 @@ public class LevelEditorWindow : EditorWindow
             EditorGUILayout.HelpBox(m.text, m.isError ? MessageType.Error : MessageType.Warning);
         }
         EditorGUILayout.EndScrollView();
+    }
+
+    // Izgara birimi: tüm ekip için ortak (ProjectSettings'e yazılır)
+    private void DrawGridUnit()
+    {
+        EditorGUI.BeginChangeCheck();
+        bool gridOn = EditorGUILayout.Toggle(new GUIContent("Grid",
+            "Izgara çizgileri ve yapışma açık/kapalı. Kapalıyken parçalar serbestçe taşınır; genişlikler yine birimle girilir. Bu ayar sadece senin bilgisayarında saklanır."),
+            LevelGrid.Enabled);
+        if (EditorGUI.EndChangeCheck()) LevelGrid.Enabled = gridOn;
+
+        EditorGUI.BeginChangeCheck();
+        float unit = EditorGUILayout.FloatField(new GUIContent("Grid unit (m)",
+            "Bölüm ızgarasının bir biriminin metre karşılığı. Uzun parçaların genişliği ve yatay konumu yarım birim adımlarıyla ayarlanır. Tüm ekip için ortak; değiştirmek var olan parçaları kaydırmaz."),
+            LevelGrid.Unit);
+        if (EditorGUI.EndChangeCheck()) LevelGrid.SetUnit(unit);
+        EditorGUILayout.Space(4);
     }
 
     // ---------------- Üst çubuk ----------------
@@ -251,7 +277,8 @@ public class LevelEditorWindow : EditorWindow
 
         EditorGUILayout.LabelField(new GUIContent("Unlocks", "Bu bölümde oyuncunun sahip olduğu yetenekler."));
         EditorGUI.indentLevel++;
-        doc.doubleJump = EditorGUILayout.Toggle(new GUIContent("Double jump", "Çift zıplama açık."), doc.doubleJump);
+        doc.sword = EditorGUILayout.Toggle(new GUIContent("Sword", "Kılıç açık. Kapalıysa bölüm kılıçsız başlar; SwordUnlock parçası veya cutscene ile bölüm içinde açılır. Kapalıyken Parry de çalışmaz."), doc.sword);
+        doc.doubleJump =EditorGUILayout.Toggle(new GUIContent("Double jump", "Çift zıplama açık."), doc.doubleJump);
         doc.phase = EditorGUILayout.Toggle(new GUIContent("Phase (Sıyrılganlık)", "Atılmada ince duvar / mermi içinden geçme açık."), doc.phase);
         doc.parry = EditorGUILayout.Toggle(new GUIContent("Parry", "Kılıçla mermi savuşturma açık."), doc.parry);
         doc.hook = EditorGUILayout.Toggle(new GUIContent("Hook", "Kanca açık."), doc.hook);

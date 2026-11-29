@@ -75,6 +75,8 @@ public class SwordAttack : MonoBehaviour
     [SerializeField] private float slashDepth = -0.3f;
 
     public bool IsAttacking { get; private set; }
+    // Kılıç açık mı? Bölümün AbilityLoadout'undan ya da bölüm içi açmadan (SwordUnlockTrigger) PlayerLoadout tarafından ayarlanır
+    public bool Unlocked { get; set; } = true;
     // Savuşturma açık mı? Bölümün AbilityLoadout'undan PlayerLoadout tarafından ayarlanır
     public bool ParryUnlocked { get; set; }
 
@@ -211,7 +213,7 @@ public class SwordAttack : MonoBehaviour
 
     private void OnSwordPressed()
     {
-        if (death.IsDead) return;
+        if (!Unlocked || death.IsDead) return;
         if (sling != null && sling.IsSlinging) return;
         if (jetBag != null && jetBag.IsThrusting) return;
         // Yolculuk baloncuğunun içindeyken hiçbir şey yapılamaz

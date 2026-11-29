@@ -13,6 +13,8 @@ public class PlayerLoadout : MonoBehaviour
     private JetBagAbility jetBag;
     private MagBootsAbility magBoots;
     private AbilityLoadout loadout;
+    // Bölüm içinde açılan kılıç (SwordUnlockTrigger); ölünce kapanmaz
+    private bool swordUnlockedInLevel;
 
     public AbilityLoadout Current => loadout;
 
@@ -43,11 +45,22 @@ public class PlayerLoadout : MonoBehaviour
     }
 #endif
 
+    // Bölüm içinde kılıcı açar (SwordUnlockTrigger çağırır)
+    public void UnlockSword()
+    {
+        swordUnlockedInLevel = true;
+        Apply();
+    }
+
     private void Apply()
     {
+        // Kılıç temel mekanik: loadout yoksa açık kalır (eski davranış). Bölüm içinde açıldıysa loadout'tan bağımsız açık
+        bool swordOn = loadout == null || loadout.Sword || swordUnlockedInLevel;
+        sword.Unlocked = swordOn;
         jump.DoubleJumpUnlocked = loadout != null && loadout.DoubleJump;
         dash.PhaseUnlocked = loadout != null && loadout.Phase;
-        sword.ParryUnlocked = loadout != null && loadout.Parry;
+        // Kılıç yoksa savuşturma da yok
+        sword.ParryUnlocked = swordOn && loadout != null && loadout.Parry;
         hook.Unlocked = loadout != null && loadout.Hook;
         jetBag.Unlocked = loadout != null && loadout.JetBag;
         magBoots.Unlocked = loadout != null && loadout.MagBoots;

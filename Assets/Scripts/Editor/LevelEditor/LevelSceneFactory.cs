@@ -52,7 +52,7 @@ public static class LevelSceneFactory
         return true;
     }
 
-    // Kit parçasını sahne görünümünün ortasına (0.5 ızgaraya oturtup z=0) koyar ve seçer. Geri alınabilir (Ctrl+Z)
+    // Kit parçasını sahne görünümünün ortasına koyar (yatayda sol kenar bölüm ızgarasına, dikeyde 0.5'e oturur, z=0) ve seçer. Geri alınabilir (Ctrl+Z)
     public static GameObject Place(GameObject kitPrefab)
     {
         Scene scene = SceneManager.GetActiveScene();
@@ -62,7 +62,10 @@ public static class LevelSceneFactory
         var instance = (GameObject)PrefabUtility.InstantiatePrefab(kitPrefab, scene);
         Undo.RegisterCreatedObjectUndo(instance, $"Place {kitPrefab.name}");
         Undo.SetTransformParent(instance.transform, LevelRoot(scene), "Place");
-        instance.transform.position = position;
+        // Izgara açıksa yatay konum bölüm ızgarasına: parçanın sol kenarı yarım birim çizgisine oturur
+        float width = LevelPieceInspector.HorizontalWidth(instance.transform, kitPrefab.name);
+        float x = LevelGrid.Enabled ? LevelGrid.SnapCenterX(position.x, width) : position.x;
+        instance.transform.position = new Vector3(x, position.y, 0f);
 
         AssignCollectibleIds(instance, scene);
         Selection.activeGameObject = instance;

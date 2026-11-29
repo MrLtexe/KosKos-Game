@@ -15,6 +15,8 @@ public class LevelDocument
     public string id, sceneName;
     public string nameEn, nameTr, belgeTitleEn, belgeTitleTr, belgeTextEn, belgeTextTr;
     public float silverTime, goldTime;
+    // Kılıç temel mekanik: yeni bölümde varsayılan açık
+    public bool sword = true;
     public bool doubleJump, phase, parry, hook, jetBag, magBoots;
     public DialogueData endDialogue;
 
@@ -226,6 +228,7 @@ public class LevelDocument
     private void ReadLoadout(AbilityLoadout loadout)
     {
         if (loadout == null) return;
+        sword = loadout.Sword;
         doubleJump = loadout.DoubleJump;
         phase = loadout.Phase;
         parry = loadout.Parry;
@@ -246,6 +249,7 @@ public class LevelDocument
         }
 
         var so = new SerializedObject(loadout);
+        so.FindProperty("sword").boolValue = sword;
         so.FindProperty("doubleJump").boolValue = doubleJump;
         so.FindProperty("phase").boolValue = phase;
         so.FindProperty("parry").boolValue = parry;

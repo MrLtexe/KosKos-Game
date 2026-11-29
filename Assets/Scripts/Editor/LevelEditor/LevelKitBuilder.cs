@@ -66,8 +66,35 @@ public static class LevelKitBuilder
         P(FlowCategory, KillZonePiece, (r, l) => U.KillZone(r, 0f, 40f)),
         // Kimlik boş: bölüm editörü parçayı yerleştirirken atar
         P(FlowCategory, "Kumas", (r, l) => LevelPieces.Kumas(r, "", new Vector3(0f, 1.2f, 0f))),
-        P(FlowCategory, "Belge", (r, l) => LevelPieces.Belge(r, "", new Vector3(0f, 1.5f, 0f)))
+        P(FlowCategory, "Belge", (r, l) => LevelPieces.Belge(r, "", new Vector3(0f, 1.5f, 0f))),
+        P(FlowCategory, "SwordUnlock", (r, l) => SwordUnlockAt(r, new Vector3(0f, 1.2f, 0f))),
+        P(FlowCategory, "DialogueTrigger", (r, l) => DialogueTriggerAt(r))
     };
+
+    // Bölüm içi diyalog alanı: görünmez tetik kutusu (editörde collider çizgisiyle görünür). Diyalog Inspector'dan atanır
+    private static void DialogueTriggerAt(Transform parent)
+    {
+        var zone = new GameObject("DialogueTrigger");
+        zone.transform.SetParent(parent);
+        zone.transform.localPosition = new Vector3(0f, 3f, 0f);
+        var col = zone.AddComponent<BoxCollider>();
+        col.isTrigger = true;
+        col.size = new Vector3(2f, 6f, U.LevelDepth);
+        zone.AddComponent<DialogueTrigger>();
+    }
+
+    // Kılıç açma noktası (geçici görsel: altın renkli dikey çubuk). Bölüm loadout'unda kılıç kapalıyken kullanılır
+    private static void SwordUnlockAt(Transform parent, Vector3 position)
+    {
+        GameObject pickup = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        pickup.name = "SwordUnlock";
+        pickup.transform.SetParent(parent);
+        pickup.transform.localPosition = position;
+        pickup.transform.localScale = new Vector3(0.3f, 1.4f, 0.3f);
+        pickup.GetComponent<Collider>().isTrigger = true;
+        pickup.AddComponent<SwordUnlockTrigger>();
+        U.Colorize(pickup, new Color(1f, 0.8f, 0.2f));
+    }
 
     private static Piece P(string category, string name, Action<Transform, U.Layers> build)
     {

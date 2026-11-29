@@ -26,6 +26,9 @@ public static class LevelPieceInspector
         { "KillZone", new BaseSize(40f, 0f) }
     };
 
+    // Genişliği ızgara birimiyle (yarım birim adımlarla) ayarlanan uzun parçalar. Diğerleri (duvar, kırılabilir) küçük olduğu için metre olarak kalır
+    private static readonly HashSet<string> UnitWidthPieces = new HashSet<string> { "Ground", "MetalCeiling", "MetalWall", "KillZone" };
+
     private const float ZiplineBaseLength = 10f;
 
     public static void Draw()
@@ -42,11 +45,12 @@ public static class LevelPieceInspector
         EditorGUILayout.LabelField(piece, root.name);
         EditorGUI.indentLevel++;
         if (piece == "Zipline") DrawZipline(root.transform);
-        else if (Sizes.TryGetValue(piece, out BaseSize size)) DrawSize(root.transform, size);
+        else if (Sizes.TryGetValue(piece, out BaseSize size)) DrawSize(root.transform, size, UnitWidthPieces.Contains(piece));
         else if (piece == "Turret") DrawTurret(root);
         else if (piece == "Drone") DrawDrone(root);
         else if (piece == "SafeZone") DrawSafeZone(root);
         else if (piece == "Kumas" || piece == "Belge") DrawCollectible(root);
+        else if (piece == "DialogueTrigger") DrawDialogueTrigger(root);
         else EditorGUILayout.LabelField("Position only — move it with the Move tool (W).");
         EditorGUI.indentLevel--;
     }
@@ -56,45 +60,85 @@ public static class LevelPieceInspector
     {
         piece = null;
         if (Selection.gameObjects.Length != 1) return null;
+        return TryGetPieceRoot(Selection.activeGameObject, out GameObject root, out piece) ? root : null;
+    }
 
-        GameObject root = PrefabUtility.GetOutermostPrefabInstanceRoot(Selection.activeGameObject);
-        if (root == null) return null;
+    // Verilen nesnenin (ya da üstündeki) kit parçası kökü ve parçanın adı. Izgara yapışması da kullanır
+    public static bool TryGetPieceRoot(GameObject target, out GameObject root, out string piece)
+    {
+        piece = null;
+        root = PrefabUtility.GetOutermostPrefabInstanceRoot(target);
+        if (root == null) return false;
         string path = AssetDatabase.GetAssetPath(PrefabUtility.GetCorrespondingObjectFromSource(root));
-        if (string.IsNullOrEmpty(path) || !path.StartsWith(LevelKitBuilder.KitRoot + "/")) return null;
+        if (string.IsNullOrEmpty(path) || !path.StartsWith(LevelKitBuilder.KitRoot + "/")) return false;
 
         piece = System.IO.Path.GetFileNameWithoutExtension(path);
-        return root;
+        return true;
+    }
+
+    // Parçanın yatay genişliği (metre); genişliği olmayan parçalar için 0 (merkezi ızgaraya oturur)
+    public static float HorizontalWidth(Transform t, string piece)
+    {
+        if (piece == "Zipline") return ZiplineBaseLength * Mathf.Abs(t.localScale.x) * Mathf.Abs(Mathf.Cos(t.localEulerAngles.z * Mathf.Deg2Rad));
+        return Sizes.TryGetValue(piece, out BaseSize size) ? size.width * Mathf.Abs(t.localScale.x) : 0f;
     }
 
     private static void DrawZipline(Transform t)
     {
         float length = ZiplineBaseLength * t.localScale.x;
         float slope = Mathf.DeltaAngle(0f, t.localEulerAngles.z);
+        float left = t.position.x - HorizontalWidth(t, "Zipline") * 0.5f;
 
         EditorGUI.BeginChangeCheck();
-        length = EditorGUILayout.FloatField(new GUIContent("Length", "Hattın uzunluğu (birim)."), length);
+        float units = UnitsField("Length", "Hattın uzunluğu (ızgara birimi, yarım adımlarla).", length);
         slope = EditorGUILayout.Slider(new GUIContent("Slope (°)", "Eğim. Pozitif = sağa doğru yükselir, negatif = alçalır."), slope, -45f, 45f);
         if (!EditorGUI.EndChangeCheck()) return;
 
         Undo.RecordObject(t, "Edit zipline");
-        t.localScale = new Vector3(Mathf.Max(1f, length) / ZiplineBaseLength, 1f, 1f);
+        t.localScale = new Vector3(LevelGrid.SnapLength(units * LevelGrid.Unit) / ZiplineBaseLength, 1f, 1f);
         t.localRotation = Quaternion.Euler(0f, 0f, slope);
+        KeepLeftEdge(t, left, HorizontalWidth(t, "Zipline"));
     }
 
-    private static void DrawSize(Transform t, BaseSize size)
+    // unitWidth: genişlik ızgara birimiyle (yarım adımlar) girilir; değilse metre olarak serbest
+    private static void DrawSize(Transform t, BaseSize size, bool unitWidth)
     {
         float width = size.width * t.localScale.x;
         float height = size.height * t.localScale.y;
+        float left = t.position.x - width * 0.5f;
 
         EditorGUI.BeginChangeCheck();
-        width = EditorGUILayout.FloatField(new GUIContent("Width", "Genişlik (birim)."), width);
-        if (size.height > 0f) height = EditorGUILayout.FloatField(new GUIContent("Height", "Yükseklik (birim). Alt kenar yerinde kalır."), height);
+        if (unitWidth) width = UnitsField("Width", "Genişlik (ızgara birimi, yarım adımlarla). Sol kenar yerinde kalır.", width) * LevelGrid.Unit;
+        else width = EditorGUILayout.FloatField(new GUIContent("Width (m)", "Genişlik (metre). Küçük parça: ızgara birimine bağlı değil."), width);
+        if (size.height > 0f) height = EditorGUILayout.FloatField(new GUIContent("Height (m)", "Yükseklik (metre). Alt kenar yerinde kalır."), height);
         if (!EditorGUI.EndChangeCheck()) return;
 
         Undo.RecordObject(t, "Edit piece size");
+        if (unitWidth) width = LevelGrid.SnapLength(width);
         float sx = Mathf.Max(0.1f, width) / size.width;
         float sy = size.height > 0f ? Mathf.Max(0.1f, height) / size.height : t.localScale.y;
         t.localScale = new Vector3(sx, sy, t.localScale.z);
+        KeepLeftEdge(t, left, size.width * sx);
+    }
+
+    // Birim alanı: metreyi birime çevirip gösterir (eski parçalarda en yakın yarım birime yuvarlanmış), yanında metre karşılığı
+    private static float UnitsField(string label, string tooltip, float meters)
+    {
+        float unit = LevelGrid.Unit;
+        float shown = Mathf.Round(meters / LevelGrid.Step) * 0.5f;
+        EditorGUILayout.BeginHorizontal();
+        float units = EditorGUILayout.FloatField(new GUIContent($"{label} (units)", tooltip), shown);
+        GUILayout.Label($"= {Mathf.Max(0.5f, Mathf.Round(units * 2f) * 0.5f) * unit:0.##} m", GUILayout.Width(70));
+        EditorGUILayout.EndHorizontal();
+        return Mathf.Max(0.5f, Mathf.Round(units * 2f) * 0.5f);
+    }
+
+    // Genişlik değişince sol kenar yerinde kalır; ızgara açıksa ızgaraya da oturur (kök parçanın ortasında)
+    private static void KeepLeftEdge(Transform t, float left, float newWidth)
+    {
+        float x = left + newWidth * 0.5f;
+        if (LevelGrid.Enabled) x = LevelGrid.SnapCenterX(x, newWidth);
+        t.position = new Vector3(x, t.position.y, t.position.z);
     }
 
     private static void DrawTurret(GameObject root)
@@ -137,6 +181,18 @@ public static class LevelPieceInspector
         float distance = EditorGUILayout.FloatField(new GUIContent("Patrol distance", "Devriye mesafesi (birim, sağa doğru). 0 = yerinde durur."), patrol.vector3Value.x);
         if (EditorGUI.EndChangeCheck()) patrol.vector3Value = new Vector3(distance, 0f, 0f);
         hoverSo.ApplyModifiedProperties();
+    }
+
+    // Bölüm içi diyalog: oynatılacak DialogueData (bölüm sonu diyaloğu gibi). Ctrl+Z ile geri alınır
+    private static void DrawDialogueTrigger(GameObject root)
+    {
+        var trigger = root.GetComponentInChildren<DialogueTrigger>(true);
+        if (trigger == null) return;
+        var so = new SerializedObject(trigger);
+        so.Update();
+        EditorGUILayout.PropertyField(so.FindProperty("dialogueData"),
+            new GUIContent("Dialogue", "Oyuncu bu alana girince bir kez oynatılacak diyalog. Boşsa hiçbir şey olmaz (Console'a uyarı yazılır)."));
+        so.ApplyModifiedProperties();
     }
 
     // Başlangıç alanı tek olmalı: biri işaretlenince diğerlerinin işareti kalkar

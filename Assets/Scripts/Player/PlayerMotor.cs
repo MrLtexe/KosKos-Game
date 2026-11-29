@@ -30,6 +30,9 @@ public class PlayerMotor : MonoBehaviour
     [Tooltip("Ayakların altında zemin aranan mesafe (birim).")]
     [SerializeField] private float groundCheckDistance = 0.1f;
 
+    [Tooltip("Yürünebilir en dik rampa açısı (derece). Bu açıya kadar rampada yukarı yürürken karakter yerde sayılır (zıplama sanılmaz). Not: ~44°'den dik yüzeyler önden çarpma sayılıp öldürür (Önden Çarpma Eşiği).")]
+    [SerializeField] private float maxWalkableSlope = 45f;
+
     [Header("Çarpışma")]
     [Tooltip("Temas normalinin X'i bu değerin eksisinden küçükse önden çarpma sayılır (0-1). 0.7 ≈ 45° ve daha dik yüzeyler.")]
     [SerializeField] private float frontalHitThreshold = 0.7f;
@@ -61,7 +64,7 @@ public class PlayerMotor : MonoBehaviour
     // Fizik konumu (interpolasyonsuz); zipline gibi konum takibi yapan yetenekler için
     public Vector3 Position => rb.position;
     // Kapsülün tepesi bir zemin layer'ına değiyor mu? (kanca sallanırken tavan çarpması)
-    public bool TouchingCeiling => CastFromEnd(Up);
+    public bool TouchingCeiling => CastFromEnd(Up, out _);
     // Karakterin "yukarı" yönü: normalde +Y, metal tavan modunda -Y (Manyetik Botlar)
     public Vector3 Up => new Vector3(0f, upSign, 0f);
     public bool IsCeilingMode => upSign < 0f;
@@ -90,6 +93,8 @@ public class PlayerMotor : MonoBehaviour
     private const float GroundedMaxUpVelocity = 0.01f;
     // Hız koşu hızını bu kadar aşarsa "boost'lu" sayılır (kayan nokta hatasına karşı pay)
     private const float BoostEpsilon = 0.01f;
+    // Rampada tırmanırken fizik çözücüsünün verdiği küçük fazladan yukarı hız için pay (birim/sn); zıplama hızı bundan çok büyüktür
+    private const float SlopeUpVelocityMargin = 0.5f;
 
     private void Awake()
     {
@@ -136,10 +141,21 @@ public class PlayerMotor : MonoBehaviour
     {
         bool wasGrounded = IsGrounded;
 
-        bool hit = CastFromEnd(-Up);
+        bool hit = CastFromEnd(-Up, out RaycastHit groundHit);
 
-        // Duvar koşusu zemin sayılır; "yukarı" doğru hızlı gidiyorsak zeminde değiliz
-        IsGrounded = IsWallRunning || (hit && rb.linearVelocity.y * upSign <= GroundedMaxUpVelocity);
+        // Duvar koşusu zemin sayılır; "yukarı" doğru hızlı gidiyorsak zeminde değiliz.
+        // Rampada yukarı yürürken yukarı hız rampanın eğiminden gelir: bu kadarına izin verilir (zıplama sanılmasın)
+        float upVelocity = rb.linearVelocity.y * upSign;
+        float allowedUpVelocity = GroundedMaxUpVelocity;
+        if (hit)
+        {
+            float slope = Vector3.Angle(groundHit.normal, Up);
+            if (slope <= maxWalkableSlope)
+            {
+                allowedUpVelocity += Mathf.Abs(rb.linearVelocity.x) * Mathf.Tan(slope * Mathf.Deg2Rad) + SlopeUpVelocityMargin;
+            }
+        }
+        IsGrounded = IsWallRunning || (hit && upVelocity <= allowedUpVelocity);
 
         if (!wasGrounded && IsGrounded)
         {
@@ -152,12 +168,12 @@ public class PlayerMotor : MonoBehaviour
     }
 
     // Kapsülün bir ucundaki küreden verilen yöne kısa bir tarama (zemin veya tavan teması)
-    private bool CastFromEnd(Vector3 direction)
+    private bool CastFromEnd(Vector3 direction, out RaycastHit hitInfo)
     {
         float radius = capsule.radius * 0.95f;
         Vector3 endSphere = transform.position + capsule.center + direction * (capsule.height * 0.5f - capsule.radius);
         Vector3 origin = endSphere - direction * CastSkin;
-        return Physics.SphereCast(origin, radius, direction, out _, groundCheckDistance + CastSkin,
+        return Physics.SphereCast(origin, radius, direction, out hitInfo, groundCheckDistance + CastSkin,
             groundLayers, QueryTriggerInteraction.Ignore);
     }
 
