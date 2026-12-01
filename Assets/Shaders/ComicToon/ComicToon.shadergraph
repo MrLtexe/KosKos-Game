@@ -29,6 +29,9 @@
         },
         {
             "m_Id": "0a159805f961445fb8be4b52554832f9"
+        },
+        {
+            "m_Id": "173e783ea4dc4cab993c6e3c9a4ba6e4"
         }
     ],
     "m_Keywords": [
@@ -132,6 +135,9 @@
         },
         {
             "m_Id": "2a4b7aa8928d4e34a18471abc5085155"
+        },
+        {
+            "m_Id": "19ac70b772254d7a91dde3d2e1f78ac8"
         }
     ],
     "m_GroupDatas": [
@@ -150,6 +156,20 @@
     ],
     "m_StickyNoteDatas": [],
     "m_Edges": [
+        {
+            "m_OutputSlot": {
+                "m_Node": {
+                    "m_Id": "19ac70b772254d7a91dde3d2e1f78ac8"
+                },
+                "m_SlotId": 0
+            },
+            "m_InputSlot": {
+                "m_Node": {
+                    "m_Id": "88fe7a9fa8774b45b80a16c64a4f43e5"
+                },
+                "m_SlotId": 6
+            }
+        },
         {
             "m_OutputSlot": {
                 "m_Node": {
@@ -990,6 +1010,86 @@
 }
 
 {
+    "m_SGVersion": 1,
+    "m_Type": "UnityEditor.ShaderGraph.Internal.Vector1ShaderProperty",
+    "m_ObjectId": "173e783ea4dc4cab993c6e3c9a4ba6e4",
+    "m_Guid": {
+        "m_GuidSerialized": "2dd6ef67-e021-4ccf-9562-b5190cd3ad4c"
+    },
+    "promotedFromAssetID": "",
+    "promotedFromCategoryName": "",
+    "promotedOrdering": -1,
+    "m_Name": "Band Count",
+    "m_DefaultRefNameVersion": 1,
+    "m_RefNameGeneratedByDisplayName": "Band Count",
+    "m_DefaultReferenceName": "_Band_Count",
+    "m_OverrideReferenceName": "_BandCount",
+    "m_GeneratePropertyBlock": true,
+    "m_UseCustomSlotLabel": false,
+    "m_CustomSlotLabel": "",
+    "m_DismissedVersion": 0,
+    "m_Precision": 0,
+    "overrideHLSLDeclaration": false,
+    "hlslDeclarationOverride": 0,
+    "m_Hidden": false,
+    "m_PerRendererData": false,
+    "m_customAttributes": [],
+    "m_Value": 2.0,
+    "m_FloatType": 0,
+    "m_LiteralFloatMode": false,
+    "m_RangeValues": {
+        "x": 0.0,
+        "y": 1.0
+    },
+    "m_SliderType": 0,
+    "m_SliderPower": 3.0,
+    "m_EnumType": 0,
+    "m_CSharpEnumString": "",
+    "m_EnumNames": [
+        "Default"
+    ],
+    "m_EnumValues": [
+        0
+    ]
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.PropertyNode",
+    "m_ObjectId": "19ac70b772254d7a91dde3d2e1f78ac8",
+    "m_Group": {
+        "m_Id": ""
+    },
+    "m_Name": "Property",
+    "m_DrawState": {
+        "m_Expanded": true,
+        "m_Position": {
+            "serializedVersion": "2",
+            "x": -871.0,
+            "y": -52.0,
+            "width": 0.0,
+            "height": 0.0
+        }
+    },
+    "m_Slots": [
+        {
+            "m_Id": "b16b359bb547405a8fbbfcc92f3780b0"
+        }
+    ],
+    "synonyms": [],
+    "m_Precision": 0,
+    "m_PreviewExpanded": true,
+    "m_DismissedVersion": 0,
+    "m_PreviewMode": 0,
+    "m_CustomColors": {
+        "m_SerializableColors": []
+    },
+    "m_Property": {
+        "m_Id": "173e783ea4dc4cab993c6e3c9a4ba6e4"
+    }
+}
+
+{
     "m_SGVersion": 0,
     "m_Type": "UnityEditor.ShaderGraph.PropertyNode",
     "m_ObjectId": "19e2fb81bbd54c6b88c103de7729b2bd",
@@ -1607,6 +1707,9 @@
         },
         {
             "m_Id": "a4bfc21ed0c7485f925567935da1c690"
+        },
+        {
+            "m_Id": "173e783ea4dc4cab993c6e3c9a4ba6e4"
         }
     ]
 }
@@ -2199,13 +2302,29 @@
 }
 
 {
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
+    "m_ObjectId": "88a7de3db6c94171bf984b553ac8c157",
+    "m_Id": 6,
+    "m_DisplayName": "BandCount",
+    "m_SlotType": 0,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "BandCount",
+    "m_StageCapability": 3,
+    "m_Value": 0.0,
+    "m_DefaultValue": 0.0,
+    "m_Labels": [],
+    "m_LiteralMode": false
+}
+
+{
     "m_SGVersion": 1,
     "m_Type": "UnityEditor.ShaderGraph.CustomFunctionNode",
     "m_ObjectId": "88fe7a9fa8774b45b80a16c64a4f43e5",
     "m_Group": {
         "m_Id": "f14f8f34fd3d49a084f1d160688b01b2"
     },
-    "m_Name": "ToonRamp (Custom Function)",
+    "m_Name": "ToonBands (Custom Function)",
     "m_DrawState": {
         "m_Expanded": true,
         "m_Position": {
@@ -2233,6 +2352,9 @@
             "m_Id": "eeccd7508357469aa36a47a5df98fc8d"
         },
         {
+            "m_Id": "88a7de3db6c94171bf984b553ac8c157"
+        },
+        {
             "m_Id": "779e2a71892b44f1bf8489086b014d59"
         }
     ],
@@ -2248,7 +2370,7 @@
         "m_SerializableColors": []
     },
     "m_SourceType": 0,
-    "m_FunctionName": "ToonRamp",
+    "m_FunctionName": "ToonBands",
     "m_FunctionSource": "63740993fb561eb42804c44b3c3a40c2",
     "m_FunctionSourceUsePragmas": true,
     "m_FunctionBody": "Enter function body here..."
@@ -3086,6 +3208,22 @@
 
 {
     "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
+    "m_ObjectId": "b16b359bb547405a8fbbfcc92f3780b0",
+    "m_Id": 0,
+    "m_DisplayName": "Band Count",
+    "m_SlotType": 1,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "Out",
+    "m_StageCapability": 3,
+    "m_Value": 0.0,
+    "m_DefaultValue": 0.0,
+    "m_Labels": [],
+    "m_LiteralMode": false
+}
+
+{
+    "m_SGVersion": 0,
     "m_Type": "UnityEditor.ShaderGraph.DynamicVectorMaterialSlot",
     "m_ObjectId": "b22a51adce954b7e9f782519d1b72cb6",
     "m_Id": 1,
@@ -3158,7 +3296,7 @@
     "m_ObjectId": "b8cc6ee50a114e39b0e84ecc9390dabd",
     "m_Title": "4) Birleştirme ve çıkış",
     "m_Position": {
-        "x": 465.00042724609377,
+        "x": 465.0,
         "y": -88.0
     }
 }
@@ -3921,7 +4059,7 @@
     "m_ObjectId": "f14f8f34fd3d49a084f1d160688b01b2",
     "m_Title": "1) Işık ve iki tonlu gölge",
     "m_Position": {
-        "x": -1405.0001220703125,
+        "x": -1405.0,
         "y": -315.0
     }
 }
@@ -3932,8 +4070,8 @@
     "m_ObjectId": "f1ea3412301642fcadb817063e74d7fc",
     "m_Title": "3) Parlama (specular)",
     "m_Position": {
-        "x": -1405.0001220703125,
-        "y": 500.9998779296875
+        "x": -1405.0,
+        "y": 500.99993896484377
     }
 }
 

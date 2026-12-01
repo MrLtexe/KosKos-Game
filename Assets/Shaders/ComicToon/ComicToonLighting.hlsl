@@ -39,6 +39,30 @@ void ToonRamp_float(float3 Normal, float3 LightDir, float ShadowAtten, float Thr
     Lit = smoothstep(Threshold - soft, Threshold + soft, x);
 }
 
+// Çok bantlı aydınlık: 0 = en koyu bant, 1 = en açık bant; aradaki bantlar eşit adımlarla.
+// BandCount 2 iken ToonRamp ile birebir aynıdır (tek sınır Threshold'da). 3 ve üstünde Threshold ile tam aydınlık (1) arasına ek sınırlar konur.
+// Renk graph'ta lerp(Gölge, Ana Renk, Lit) ile seçildiği için ara bantlar otomatik olarak ana renk ile gölge rengi arasındaki tonlar olur.
+void ToonBands_float(float3 Normal, float3 LightDir, float ShadowAtten, float Threshold, float Softness, float BandCount, out float Lit)
+{
+    float ndotl = dot(normalize(Normal), normalize(LightDir));
+    // Gölge düşen yer ışığa baksa bile en koyu bantta kalsın
+    float x = min(ndotl, ShadowAtten);
+    float soft = max(Softness, 1e-4);
+    // Bant sayısı tam sayı ve en az 2
+    int bands = max(2, (int)round(BandCount));
+    int edges = bands - 1;
+
+    Lit = 0.0;
+    [loop]
+    for (int i = 0; i < edges; i++)
+    {
+        // Sınırlar: Threshold'dan başlayıp 1'e doğru eşit aralıklarla
+        float edge = Threshold + (1.0 - Threshold) * ((float)i / (float)edges);
+        Lit += smoothstep(edge - soft, edge + soft, x);
+    }
+    Lit /= (float)edges;
+}
+
 // Halftone (baskı noktası) maskesi: 1 = nokta (gölge rengi), 0 = taban renk.
 // Noktalar dünya uzayında: kamera kayarken objenin üzerinde kaymaz. Düzlem yüzeyin baskın normal eksenine göre seçilir
 // (yan yüz ZY, üst/alt yüz XZ, ön/arka yüz XY) — böylece küplerin her yüzünde noktalar yuvarlak kalır.

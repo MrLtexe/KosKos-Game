@@ -38,6 +38,7 @@ Kod parçaları hazır: `Assets/Shaders/ComicToon/ComicToonLighting.hlsl` ve `Co
 | Halftone Strength | `_HalftoneStrength` | Float, Slider 0..1.5 | 0.8 | Halftone: en karanlıkta noktaların büyüklüğü. 1 = noktalar birbirine değer. |
 | Halftone Softness | `_HalftoneSoftness` | Float, Slider 0..1 | 0.4 | Halftone: noktaların aydınlıktan gölgeye ne kadar geniş bir alanda büyüdüğü. Büyük = daha yumuşak geçiş. |
 | Specular Size | `_SpecularSize` | Float, Slider 0.8..1 | 0.96 | Parlama büyüklüğü. 1'e yakın = daha küçük parlama. |
+| Band Count | `_BandCount` | Float | 2 | Gölge bandı sayısı. 2 = iki tonlu (açık/koyu); 3-5 = açıktan koyuya düz ton bantları. Ara bantlar ana renk ile gölge rengi arasındaki tonlardır. Halftone kapalıyken görünür. |
 
 **Base Color**'ı ana renk yap: Blackboard'da Base Color'a sağ tık > **Set as Main Color** (sürüme göre Node Settings'te "Main Color" kutusu da olabilir). Bu olmazsa PlaceholderColor renk veremez.
 
@@ -67,6 +68,7 @@ Kod parçaları hazır: `Assets/Shaders/ComicToon/ComicToonLighting.hlsl` ve `Co
    - Output: `Lit` (Float)
 3. Bağla: Normal Vector → Normal, MainLightToon.Direction → LightDir, MainLightToon.ShadowAtten → ShadowAtten, Shadow Threshold → Threshold, Shadow Softness → Softness.
 4. Bu düğüme **ToonRamp (Ana)** de (sağ tık > Rename ya da üstüne not).
+5. **Çok bantlı gölge (eklendi):** Bu ana düğümün Name'i `ToonBands` yapıldı ve Inputs listesinin sonuna `BandCount` (Float) eklendi; Band Count property'si buna bağlı. BandCount = 2 iken eski `ToonRamp` ile birebir aynı sonucu verir. Halftone için kullanılan ikinci ramp (ToonRamp (Nokta)) değişmedi.
 
 ### 1.6 Gölge rengi
 1. **Multiply**: Base Color × Shadow Tint → buna **Gölge** diyeceğiz.
