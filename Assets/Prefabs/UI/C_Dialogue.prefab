@@ -972,7 +972,6 @@ GameObject:
   - component: {fileID: 2044169378252614547}
   - component: {fileID: 7232602965296248994}
   - component: {fileID: 6706528889892810428}
-  - component: {fileID: 271839782018191973}
   - component: {fileID: 2692060674567558578}
   m_Layer: 5
   m_Name: C_Dialogue
@@ -1009,7 +1008,7 @@ Canvas:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8458624330703838327}
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 3
   m_RenderMode: 0
   m_Camera: {fileID: 0}
@@ -1194,38 +1193,6 @@ MonoBehaviour:
   OnDialogueEnded:
     m_PersistentCalls:
       m_Calls: []
---- !u!114 &271839782018191973
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8458624330703838327}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ebf5826e978fdfd47bd3a38a376d551d, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DialogueTestTrigger
-  startDialogue: 0
-  enableKeyTrigger: 1
-  dialogueData: {fileID: 11400000, guid: 27f90ca2c48d3a246827ddb00511f2ee, type: 2}
-  testLines:
-  - speaker: 0
-    speakerName: KosKos
-    dialogueText: "Hey! Buras\u0131 neresi? Etrafta tuhaf makineler ve engeller var..."
-    customAvatar: {fileID: 0}
-    voiceClip: {fileID: 0}
-  - speaker: 1
-    speakerName: "G\xF6zlemci Drone"
-    dialogueText: "Dikkatli ol KosKos! \u0130lerideki sekt\xF6r hen\xFCz temizlenmedi.
-      Z\u0131plama ve sapan yeteneklerini kullanmal\u0131s\u0131n."
-    customAvatar: {fileID: 0}
-    voiceClip: {fileID: 0}
-  - speaker: 0
-    speakerName: KosKos
-    dialogueText: "Anla\u015F\u0131ld\u0131, yola koyuluyorum!"
-    customAvatar: {fileID: 0}
-    voiceClip: {fileID: 0}
 --- !u!114 &2692060674567558578
 MonoBehaviour:
   m_ObjectHideFlags: 0
