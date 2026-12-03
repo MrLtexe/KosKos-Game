@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using DG.Tweening;
 using UnityEngine;
@@ -75,6 +76,10 @@ public class DialogueSystem : MonoBehaviour
     private InputAction skipAction;
     private InputActionMap dialogueMap;
     private InputActionMap playerMap;
+    private PlayerInputReader playerInputReader;
+    private bool disabledPlayerInputReader;
+    private bool disabledPlayerMap;
+    private Coroutine reEnableInputCoroutine;
 
     public bool IsDialogueActive => isDialogueActive;
     public bool IsTyping => typewriter != null && typewriter.IsTyping;
@@ -135,6 +140,11 @@ public class DialogueSystem : MonoBehaviour
         if (skipActionReference != null && skipActionReference.action != null)
         {
             skipAction = skipActionReference.action;
+            dialogueMap = skipAction.actionMap;
+            if (inputActions == null && dialogueMap != null)
+            {
+                inputActions = dialogueMap.asset;
+            }
         }
         else if (inputActions != null)
         {
@@ -143,6 +153,10 @@ public class DialogueSystem : MonoBehaviour
             {
                 skipAction = dialogueMap.FindAction(skipActionName, false);
             }
+        }
+
+        if (inputActions != null)
+        {
             playerMap = inputActions.FindActionMap(playerMapName, false);
         }
     }
@@ -227,8 +241,28 @@ public class DialogueSystem : MonoBehaviour
         }
 
         // Input haritalarını ayarla
-        if (playerMap != null && playerMap.enabled)
+        if (reEnableInputCoroutine != null)
         {
+            StopCoroutine(reEnableInputCoroutine);
+            reEnableInputCoroutine = null;
+        }
+
+        if (playerInputReader == null)
+        {
+            playerInputReader = FindFirstObjectByType<PlayerInputReader>();
+        }
+
+        if (playerInputReader != null)
+        {
+            if (playerInputReader.enabled)
+            {
+                disabledPlayerInputReader = true;
+                playerInputReader.enabled = false;
+            }
+        }
+        else if (playerMap != null && playerMap.enabled)
+        {
+            disabledPlayerMap = true;
             playerMap.Disable();
         }
 
@@ -476,9 +510,17 @@ public class DialogueSystem : MonoBehaviour
                 dialogueMap.Disable();
             }
 
-            if (playerMap != null && !playerMap.enabled)
+            if (disabledPlayerInputReader || disabledPlayerMap)
             {
-                playerMap.Enable();
+                if (gameObject.activeInHierarchy)
+                {
+                    if (reEnableInputCoroutine != null) StopCoroutine(reEnableInputCoroutine);
+                    reEnableInputCoroutine = StartCoroutine(EnablePlayerInputNextFrame());
+                }
+                else
+                {
+                    RestorePlayerInput();
+                }
             }
 
             Action callback = onCompleteCallback;
@@ -488,6 +530,29 @@ public class DialogueSystem : MonoBehaviour
             OnDialogueEnded?.Invoke();
             callback?.Invoke();
         });
+    }
+
+    private IEnumerator EnablePlayerInputNextFrame()
+    {
+        // Space tuşuna basıldığı kare bitmeden Player girdisi açılırsa aynı basış Jump'ı tetikleyebilir
+        yield return null;
+        RestorePlayerInput();
+        reEnableInputCoroutine = null;
+    }
+
+    private void RestorePlayerInput()
+    {
+        if (disabledPlayerInputReader)
+        {
+            disabledPlayerInputReader = false;
+            if (playerInputReader != null) playerInputReader.enabled = true;
+        }
+
+        if (disabledPlayerMap)
+        {
+            disabledPlayerMap = false;
+            if (playerMap != null && !playerMap.enabled) playerMap.Enable();
+        }
     }
 
     private void HideAllUI()

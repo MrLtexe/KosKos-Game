@@ -44,6 +44,8 @@ public class PlayerInputReader : MonoBehaviour
     private InputAction jetBagAction;
     private InputAction magBootsAction;
     private InputAction downAction;
+    private int enabledFrame;
+    private float ignoreInitialClickUntil;
 
     private void Awake()
     {
@@ -64,6 +66,9 @@ public class PlayerInputReader : MonoBehaviour
 
     private void OnEnable()
     {
+        enabledFrame = Time.frameCount;
+        ignoreInitialClickUntil = Time.unscaledTime + 0.1f;
+
         jumpAction.performed += OnJump;
         dashAction.performed += OnDash;
         swordAction.performed += OnSword;
@@ -94,7 +99,12 @@ public class PlayerInputReader : MonoBehaviour
 
     private void OnJump(InputAction.CallbackContext _) => JumpPressed?.Invoke();
     private void OnDash(InputAction.CallbackContext _) => DashPressed?.Invoke();
-    private void OnSword(InputAction.CallbackContext _) => SwordPressed?.Invoke();
+    private void OnSword(InputAction.CallbackContext _)
+    {
+        // Sahne başlangıcı veya menü/diyalog kapanışındaki sol tık artıklarının kılıcı tetiklemesini önle
+        if (Time.frameCount <= enabledFrame + 1 || Time.unscaledTime < ignoreInitialClickUntil) return;
+        SwordPressed?.Invoke();
+    }
     private void OnBoostPressed(InputAction.CallbackContext _) => BoostPressed?.Invoke();
     private void OnBoostReleased(InputAction.CallbackContext _) => BoostReleased?.Invoke();
     private void OnHookReleased(InputAction.CallbackContext _) => HookReleased?.Invoke();
