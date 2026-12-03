@@ -599,18 +599,28 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerSpriteAnimator
   takeoffFrame: {fileID: 21300000, guid: 076bae8b50ab7da48b39d22b52d117cc, type: 3}
   riseFrames:
-  - {fileID: 21300000, guid: 038247002655fa647b85e7054e06fa56, type: 3}
-  - {fileID: 21300000, guid: b179a5232eb40ff479fe8104246955d5, type: 3}
-  peakFrame: {fileID: 21300000, guid: d87584110a55cc74c80595a5d2e48901, type: 3}
-  peakToFallFrame: {fileID: 21300000, guid: 3bf995948ffd00945b88c2298c12d86a, type: 3}
-  fallFrame: {fileID: 21300000, guid: 75fe4d24c8b60464d99f228bba9f0afe, type: 3}
+  - {fileID: 21300000, guid: 437cb276e487ce54db79c0758f5c05a7, type: 3}
+  - {fileID: 21300000, guid: 68abea2b2bb1afa4e94958257924b7e2, type: 3}
+  peakFrame: {fileID: 21300000, guid: 68abea2b2bb1afa4e94958257924b7e2, type: 3}
+  peakToFallFrame: {fileID: 21300000, guid: f9d0468ef76e3c84a9b97cff1fb39dda, type: 3}
+  fallFrame: {fileID: 21300000, guid: ab834707d5dd29143857b6c7fce9cde3, type: 3}
   dashTransitionFrames:
   - {fileID: 21300000, guid: ec0cea75de22d024a97bb8d8a9cd6757, type: 3}
   - {fileID: 21300000, guid: be9e309e461dd3b44b089762092573e0, type: 3}
   - {fileID: 21300000, guid: 3a86b6ff7e797a349b8367b2328495f8, type: 3}
   dashHoldFrame: {fileID: 21300000, guid: a9e4d90b41a6d4f448f32e5590acd939, type: 3}
+  chargeTransitionFrames:
+  - {fileID: 21300000, guid: e1b9ed6ab013f5a42b93f3a5f9522e19, type: 3}
+  - {fileID: 21300000, guid: ae3261b3c0267824184297001afe038b, type: 3}
+  - {fileID: 21300000, guid: 16ac4191c537ae443aff002b7c855bd3, type: 3}
+  chargeHoldFrame: {fileID: 21300000, guid: 076bae8b50ab7da48b39d22b52d117cc, type: 3}
+  boostTransitionFrames:
+  - {fileID: 21300000, guid: 203bfe2e97ef9ee469cfb5958eaa749e, type: 3}
+  boostHoldFrame: {fileID: 21300000, guid: a093559107be68c4fa23fde47f24ddee, type: 3}
   dashTransitionFrameTime: 0.027777778
   dashHoldAfterTime: 0.1
+  boostTransitionFrameTime: 0.027777778
+  boostPoseTime: 0.3
   takeoffTime: 0.083333336
   riseFrameTime: 0.083333336
   peakSpeed: 2.5

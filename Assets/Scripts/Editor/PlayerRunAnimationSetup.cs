@@ -4,20 +4,27 @@ using UnityEditor.Animations;
 using UnityEngine;
 
 // DENEME: 2B koşu ve zıplama animasyonlarını oyuncuya bağlar: KosKos > Animation > Setup Player Run Animation.
-// 1) Assets/Player/RunningAnimationTest ve Assets/Player/jump try içindeki kareleri sprite olarak içe aktarır (alt-orta pivot, ~2 birim boy).
+// 1) Assets/Player/RunningAnimationTest ve Assets/Player/NEW JUMP içindeki kareleri sprite olarak içe aktarır (alt-orta pivot, ~2 birim boy).
 // 2) Koşu karelerini sırayla (1, 2, ... 10) döngülü Run.anim'e koyar, PlayerRun.controller'a bağlar.
 // 3) Player.prefab'a "Visual" çocuğu (SpriteRenderer + Animator + PlayerSpriteAnimator) ekler/günceller ve kapsülün MeshRenderer'ını gizler
-//    (çarpıştırıcı ve fizik aynen kalır). Zıplama kareleri PlayerSpriteAnimator'a atanır: kalkış = koşu 3, yükseliş = 1-2, tepe = 3,
-//    geçiş = 4, düşüş = 5. Atılma kareleri (Assets/Player/dash try): geçiş = 1-3, tutulan kare = 4.
+//    (çarpıştırıcı ve fizik aynen kalır). Zıplama kareleri PlayerSpriteAnimator'a atanır: kalkış = koşu 3, yükseliş = 1-2, tepe = 2,
+//    geçiş = 4, düşüş = 5 (3. kare kullanılmaz). Atılma kareleri (Assets/Player/dash try): geçiş = 1-3, tutulan kare = 4.
+//    Boost şarjı kareleri (Assets/Player/charge dash): adı "CHARGE" ile başlayanlar şarj (kademeye göre: başta 1, 1. kademe 2, 2. kademe 3,
+//    3. kademe koşu 3), diğerleri bırakınca gösterilen boost kareleri (geçiş = DASH 3, tutulan = DASH 4).
 //    Kareler kullanıcının verdiği gibidir; hiçbir kare eklenmez / çoğaltılmaz.
 //    Kareler değişince tekrar çalıştırmak yeterli; her şeyi günceller.
 public static class PlayerRunAnimationSetup
 {
     private const string FrameFolder = "Assets/Player/RunningAnimationTest";
-    private const string JumpFolder = "Assets/Player/jump try";
+    private const string JumpFolder = "Assets/Player/NEW JUMP";
     private const int JumpFrameCount = 5;
     private const string DashFolder = "Assets/Player/dash try";
     private const int DashFrameCount = 4;
+    private const string ChargeFolder = "Assets/Player/charge dash";
+    // Şarj karelerinin dosya adı bu önekle başlar; klasördeki diğer kareler boost kareleridir
+    private const string ChargePrefix = "CHARGE";
+    private const int ChargeFrameCount = 3;
+    private const int BoostFrameCount = 2;
     // Zıplamaya geçiş karesi: koşunun 3. karesi
     private const int TakeoffRunFrame = 3;
     private const string ClipPath = FrameFolder + "/Run.anim";
@@ -60,14 +67,34 @@ public static class PlayerRunAnimationSetup
             dashFrames = null;
         }
 
+        // Boost şarjı: şarj ve boost kareleri aynı klasörde, ada göre ayrılır (sayılar çakışır: CHARGE 3 ve DASH 3)
+        Sprite[] chargeFrames = null;
+        Sprite[] boostFrames = null;
+        if (AssetDatabase.IsValidFolder(ChargeFolder))
+        {
+            Sprite[] all = ImportFrames(ChargeFolder);
+            chargeFrames = all.Where(IsChargeFrame).ToArray();
+            boostFrames = all.Where(s => !IsChargeFrame(s)).ToArray();
+        }
+        if (chargeFrames == null || chargeFrames.Length != ChargeFrameCount || boostFrames.Length != BoostFrameCount)
+        {
+            Debug.LogWarning($"[KosKos] Boost şarjı atlandı: {ChargeFolder} içinde {ChargeFrameCount} \"{ChargePrefix}\" ve {BoostFrameCount} boost karesi bekleniyordu.");
+            chargeFrames = null;
+            boostFrames = null;
+        }
+
         AnimationClip clip = CreateOrUpdateClip(frames);
         AnimatorController controller = GetOrCreateController(clip);
-        SetupPlayerPrefab(frames[0], controller, takeoff, jumpFrames, dashFrames);
+        SetupPlayerPrefab(frames[0], controller, takeoff, jumpFrames, dashFrames, chargeFrames, boostFrames);
         AssetDatabase.SaveAssets();
         Debug.Log($"[KosKos] Koşu animasyonu oyuncuya bağlandı: {frames.Length} kare, {FramesPerSecond} fps." +
             (jumpFrames != null ? $" Zıplama: koşu {TakeoffRunFrame} + {jumpFrames.Length} kare." : "") +
-            (jumpFrames != null && dashFrames != null ? $" Atılma: {dashFrames.Length} kare." : ""));
+            (jumpFrames != null && dashFrames != null ? $" Atılma: {dashFrames.Length} kare." : "") +
+            (jumpFrames != null && chargeFrames != null ? $" Boost şarjı: {chargeFrames.Length} + {boostFrames.Length} kare." : ""));
     }
+
+    private static bool IsChargeFrame(Sprite sprite) =>
+        sprite.name.StartsWith(ChargePrefix, System.StringComparison.OrdinalIgnoreCase);
 
     // Kareleri sprite olarak ayarlar ve dosya adının sonundaki sayıya göre sıralı döndürür
     // ("JUMP 1", "jump 4", "10" gibi; "10" "2"den sonra gelsin diye sayıyla sıralanır)
@@ -145,7 +172,8 @@ public static class PlayerRunAnimationSetup
         return controller;
     }
 
-    private static void SetupPlayerPrefab(Sprite firstFrame, AnimatorController controller, Sprite takeoff, Sprite[] jumpFrames, Sprite[] dashFrames)
+    private static void SetupPlayerPrefab(Sprite firstFrame, AnimatorController controller, Sprite takeoff, Sprite[] jumpFrames, Sprite[] dashFrames,
+        Sprite[] chargeFrames, Sprite[] boostFrames)
     {
         GameObject root = PrefabUtility.LoadPrefabContents(PlayerPrefabPath);
         try
@@ -184,7 +212,8 @@ public static class PlayerRunAnimationSetup
                 rise.arraySize = 2;
                 rise.GetArrayElementAtIndex(0).objectReferenceValue = jumpFrames[0];
                 rise.GetArrayElementAtIndex(1).objectReferenceValue = jumpFrames[1];
-                so.FindProperty("peakFrame").objectReferenceValue = jumpFrames[2];
+                // 3. kare (jumpFrames[2]) kullanılmıyor
+                so.FindProperty("peakFrame").objectReferenceValue = jumpFrames[1];
                 so.FindProperty("peakToFallFrame").objectReferenceValue = jumpFrames[3];
                 so.FindProperty("fallFrame").objectReferenceValue = jumpFrames[4];
                 // Atılma kareleri yoksa boş bırakılır: bileşen atılmada kare değiştirmez
@@ -195,6 +224,11 @@ public static class PlayerRunAnimationSetup
                     dashTransition.GetArrayElementAtIndex(i).objectReferenceValue = dashFrames[i];
                 }
                 so.FindProperty("dashHoldFrame").objectReferenceValue = dashFrames != null ? dashFrames[DashFrameCount - 1] : null;
+                // Boost şarjı kareleri yoksa boş bırakılır: bileşen şarjda kare değiştirmez
+                // Kademeler: başta charge 1, 1. kademe 2, 2. kademe 3, 3. kademe (tam şarj) koşu 3
+                Sprite[] chargePose = chargeFrames != null && takeoff != null ? chargeFrames.Append(takeoff).ToArray() : chargeFrames;
+                AssignPose(so, "chargeTransitionFrames", "chargeHoldFrame", chargePose);
+                AssignPose(so, "boostTransitionFrames", "boostHoldFrame", boostFrames);
                 so.FindProperty("runStateName").stringValue = controller.layers[0].stateMachine.defaultState.name;
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
@@ -213,5 +247,17 @@ public static class PlayerRunAnimationSetup
         {
             PrefabUtility.UnloadPrefabContents(root);
         }
+    }
+
+    // Poz kareleri: son kare tutulan kare, öncekiler sırayla geçiş kareleri. Kare yoksa ikisi de boşaltılır
+    private static void AssignPose(SerializedObject so, string transitionProperty, string holdProperty, Sprite[] frames)
+    {
+        SerializedProperty transition = so.FindProperty(transitionProperty);
+        transition.arraySize = frames != null ? frames.Length - 1 : 0;
+        for (int i = 0; i < transition.arraySize; i++)
+        {
+            transition.GetArrayElementAtIndex(i).objectReferenceValue = frames[i];
+        }
+        so.FindProperty(holdProperty).objectReferenceValue = frames != null ? frames[frames.Length - 1] : null;
     }
 }

@@ -3,10 +3,12 @@ using UnityEngine;
 // 2B karakterin hangi karede göründüğünü oyunun gerçek durumuna göre seçer (oyuncunun "Visual" çocuğunda durur).
 // Yerde / duvarda / tavanda: Animator koşu döngüsünü oynatır.
 // Havada: Animator durdurulur, kareler buradan seçilir (zıplamanın gerçek yüksekliğine göre, kısa zıplamada da uzunda da doğru görünür):
-//   kalkış (yerden zıplama): koşu 3 → yükseliş: zıplama 1, 2 (birer kare) → 3 (yükselişin geri kalanı ve tepe boyunca tutulur)
-//   → düşmeye başlayınca kısa süre: 4 → düşüş: 5 (yere değene kadar).
+//   kalkış (yerden zıplama): koşu 3 → yükseliş: zıplama 1 (bir kare) → 2 (tepeye kadar) → tepe: zıplama 2 (düşmeye başlayana kadar)
+//   → düşmeye başlayınca kısa süre: 4 → düşüş: 5 (yere değene kadar). Geçiş karesi boşsa tepeden doğrudan 5.
 // Havada ikinci zıplamada kalkış karesi olmadan 1'den başlar. Zıplamadan düşerken (kenardan) doğrudan 5 gösterilir.
 // Atılma: dash 1, 2, 3 (hızlı geçiş) → 4 (atılma bitene kadar tutulur). Bitince yerdeyse koşu 1'den, havadaysa düşüş karesinden devam.
+// Boost şarjı: kareler şarj kademesini gösterir: başta charge 1, 1. kademede 2, 2. kademede 3, 3. kademede koşu 3 (bırakana kadar). Bırakınca boost kazanıldıysa
+// kısa süre boost kareleri (DASH 3 → DASH 4), sonra koşu 1'den; adım 1'e ulaşmadan bırakılırsa doğrudan koşu 1.
 // Kareler setup aracıyla atanır: KosKos > Animation > Setup Player Run Animation.
 [RequireComponent(typeof(SpriteRenderer), typeof(Animator))]
 public class PlayerSpriteAnimator : MonoBehaviour
@@ -15,13 +17,13 @@ public class PlayerSpriteAnimator : MonoBehaviour
     [Tooltip("Yerden zıplarken ilk gösterilen geçiş karesi (koşu 3).")]
     [SerializeField] private Sprite takeoffFrame;
 
-    [Tooltip("Yükseliş kareleri, sırayla (zıplama 1, 2). Her biri bir kare süresi gösterilir, ardından tepe karesi tutulur.")]
+    [Tooltip("Yükseliş kareleri, sırayla (zıplama 1, 2). Her biri bir kare süresi gösterilir, sonuncusu tepeye kadar tutulur.")]
     [SerializeField] private Sprite[] riseFrames;
 
-    [Tooltip("Tepe karesi (zıplama 3): yükseliş kareleri bitince düşmeye başlayana kadar tutulur.")]
+    [Tooltip("Tepe karesi (zıplama 2): tepeye varınca düşmeye başlayana kadar tutulur.")]
     [SerializeField] private Sprite peakFrame;
 
-    [Tooltip("Tepeden düşüşe geçiş karesi (zıplama 4).")]
+    [Tooltip("Tepeden düşüşe geçiş karesi (zıplama 4). Boş bırakılırsa tepeden doğrudan düşüş karesine geçilir.")]
     [SerializeField] private Sprite peakToFallFrame;
 
     [Tooltip("Düşüş karesi (zıplama 5): yere değene kadar kalır.")]
@@ -33,12 +35,30 @@ public class PlayerSpriteAnimator : MonoBehaviour
     [Tooltip("Atılma karesi (dash 4): geçiş kareleri bitince atılma bitene kadar tutulur.")]
     [SerializeField] private Sprite dashHoldFrame;
 
+    [Tooltip("Şarj kademe kareleri, sırayla (charge 1, 2, 3): şarj başında 1, 1. kademede 2, 2. kademede 3.")]
+    [SerializeField] private Sprite[] chargeTransitionFrames;
+
+    [Tooltip("Tam şarj karesi (koşu 3): son kademede şarj bırakılana kadar tutulur.")]
+    [SerializeField] private Sprite chargeHoldFrame;
+
+    [Tooltip("Şarj bırakılıp boost kazanılınca gösterilen geçiş kareleri, sırayla (DASH 3).")]
+    [SerializeField] private Sprite[] boostTransitionFrames;
+
+    [Tooltip("Boost karesi (DASH 4): geçiş kareleri bitince boost pozu süresi dolana kadar tutulur.")]
+    [SerializeField] private Sprite boostHoldFrame;
+
     [Header("Zamanlama")]
     [Tooltip("Atılma geçiş karelerinin her birinin süresi (sn). 1/36 = koşu karesinden 3 kat hızlı; atılma 0.2 sn sürdüğü için kısa tutulmalı.")]
     [SerializeField] private float dashTransitionFrameTime = 1f / 36f;
 
     [Tooltip("Atılma bittikten sonra atılma karesinin (dash 4) ekranda kalmaya devam ettiği süre (sn). Sadece görsel; atılmanın hızı ve mesafesi değişmez.")]
     [SerializeField] private float dashHoldAfterTime = 0.1f;
+
+    [Tooltip("Boost geçiş karelerinin (DASH 3) her birinin süresi (sn). 1/36 = koşu karesinden 3 kat hızlı.")]
+    [SerializeField] private float boostTransitionFrameTime = 1f / 36f;
+
+    [Tooltip("Şarj bırakılınca boost pozunun (DASH 3 + DASH 4) toplam ekranda kaldığı süre (sn). Sadece görsel; boost hızı değişmez.")]
+    [SerializeField] private float boostPoseTime = 0.3f;
 
     [Tooltip("Kalkış karesinin (koşu 3) ekranda kaldığı süre (sn). 1/12 = koşu animasyonunun bir karesi.")]
     [SerializeField] private float takeoffTime = 1f / 12f;
@@ -72,6 +92,8 @@ public class PlayerSpriteAnimator : MonoBehaviour
     private PlayerMotor motor;
     private JumpAbility jump;
     private DashAbility dash;
+    private BoostChargeAbility boost;
+    private PlayerDeath death;
 
     // Zıplanan karede motor hâlâ "yerde" diyebilir; bu süre boyunca yere değme sayılmaz (kalkış karesi iptal olmasın)
     private const float JumpGroundGrace = 0.1f;
@@ -84,6 +106,11 @@ public class PlayerSpriteAnimator : MonoBehaviour
     private float dashStartTime;
     // Atılmanın (fiziğin) bittiği an; atılma sürerken sonsuz
     private float dashReleasedTime;
+    private bool charging;
+    // Şarjda ulaşılan en yüksek adım (0 = boost yok); bırakınca boost pozu gösterilsin mi buna bakılır
+    private int chargeReachedStep;
+    private bool boostPosing;
+    private float boostPoseStartTime;
 
     private void Awake()
     {
@@ -92,16 +119,26 @@ public class PlayerSpriteAnimator : MonoBehaviour
         motor = GetComponentInParent<PlayerMotor>();
         jump = GetComponentInParent<JumpAbility>();
         dash = GetComponentInParent<DashAbility>();
+        boost = GetComponentInParent<BoostChargeAbility>();
+        death = GetComponentInParent<PlayerDeath>();
     }
 
     private void OnEnable()
     {
         if (jump != null) jump.Jumped += OnJumped;
+        if (boost != null) boost.ChargeStepChanged += OnChargeStepChanged;
     }
 
     private void OnDisable()
     {
         if (jump != null) jump.Jumped -= OnJumped;
+        if (boost != null) boost.ChargeStepChanged -= OnChargeStepChanged;
+    }
+
+    // Adım olayı bırakma anından önce gelebilir; LateUpdate'i beklemeden en yüksek adım burada tutulur
+    private void OnChargeStepChanged(int step)
+    {
+        if (step > chargeReachedStep) chargeReachedStep = step;
     }
 
     private void LateUpdate()
@@ -127,6 +164,7 @@ public class PlayerSpriteAnimator : MonoBehaviour
 
         bool onSurface = (motor.IsGrounded || motor.IsWallRunning) && Time.time >= ignoreGroundUntil;
         if (dashing) EndDash(onSurface);
+        if (UpdateChargePose(onSurface)) return;
         if (onSurface)
         {
             if (inAir) Land();
@@ -146,6 +184,7 @@ public class PlayerSpriteAnimator : MonoBehaviour
         ignoreGroundUntil = Time.time + JumpGroundGrace;
         // Atılma bitti ama kare hâlâ tutuluyorsa zıplama kareleri hemen başlasın
         if (dashing && !dash.IsDashing) dashing = false;
+        boostPosing = false;
         EnterAir(airJump ? AirPhase.Rise : AirPhase.Takeoff);
     }
 
@@ -169,6 +208,8 @@ public class PlayerSpriteAnimator : MonoBehaviour
         dashing = true;
         dashStartTime = Time.time;
         dashReleasedTime = float.PositiveInfinity;
+        // Boost pozu sürerken atılınca poz biter, atılma bitince boost pozuna geri dönülmez
+        boostPosing = false;
         // Atılmada kareleri bu bileşen seçer; Animator koşu karesini üstüne yazmasın
         animator.enabled = false;
     }
@@ -177,6 +218,70 @@ public class PlayerSpriteAnimator : MonoBehaviour
     private void EndDash(bool onSurface)
     {
         dashing = false;
+        ResumeAfterPose(onSurface);
+    }
+
+    // Şarj ve boost pozu. Kareyi bu bileşen seçtiyse true döner (koşu / hava kareleri o kare için atlanır)
+    private bool UpdateChargePose(bool onSurface)
+    {
+        if (boost != null && boost.IsCharging && chargeHoldFrame != null)
+        {
+            if (!charging)
+            {
+                charging = true;
+                chargeReachedStep = boost.CurrentStep;
+                boostPosing = false;
+                // Şarjda kareleri bu bileşen seçer; Animator koşu karesini üstüne yazmasın
+                animator.enabled = false;
+            }
+            // Kare = ulaşılan kademe (0 = şarj yeni başladı); kareler bitince son kare tutulur
+            int step = boost.CurrentStep;
+            int count = chargeTransitionFrames != null ? chargeTransitionFrames.Length : 0;
+            spriteRenderer.sprite = step < count ? chargeTransitionFrames[step] : chargeHoldFrame;
+            return true;
+        }
+
+        if (charging)
+        {
+            charging = false;
+            // Adım 1'e ulaşıldıysa ve patlamadıysa boost kazanıldı: boost pozu; yoksa koşuya dön
+            bool boosted = chargeReachedStep > 0 && (death == null || !death.IsDead) && boostHoldFrame != null;
+            if (boosted)
+            {
+                boostPosing = true;
+                boostPoseStartTime = Time.time;
+            }
+            else
+            {
+                ResumeAfterPose(onSurface);
+            }
+        }
+
+        if (boostPosing)
+        {
+            float elapsed = Time.time - boostPoseStartTime;
+            if (elapsed < boostPoseTime)
+            {
+                spriteRenderer.sprite = PoseFrame(boostTransitionFrames, boostHoldFrame, elapsed, boostTransitionFrameTime);
+                return true;
+            }
+            boostPosing = false;
+            ResumeAfterPose(onSurface);
+        }
+        return false;
+    }
+
+    // Geçiş kareleri sırayla birer süre, sonra tutulan kare
+    private static Sprite PoseFrame(Sprite[] transitionFrames, Sprite holdFrame, float elapsed, float frameTime)
+    {
+        int count = transitionFrames != null ? transitionFrames.Length : 0;
+        int index = Mathf.FloorToInt(elapsed / frameTime);
+        return index < count ? transitionFrames[index] : holdFrame;
+    }
+
+    // Poz (atılma, şarj, boost) bitti: yerdeyse koşu her zaman 1. kareden başlar, havadaysa doğrudan düşüş karesi
+    private void ResumeAfterPose(bool onSurface)
+    {
         if (onSurface)
         {
             // Land() koşuyu 0. andan (koşu 1) başlatır ve Animator'u açar
@@ -188,12 +293,8 @@ public class PlayerSpriteAnimator : MonoBehaviour
         }
     }
 
-    private Sprite CurrentDashFrame()
-    {
-        int count = dashTransitionFrames != null ? dashTransitionFrames.Length : 0;
-        int index = Mathf.FloorToInt((Time.time - dashStartTime) / dashTransitionFrameTime);
-        return index < count ? dashTransitionFrames[index] : dashHoldFrame;
-    }
+    private Sprite CurrentDashFrame() =>
+        PoseFrame(dashTransitionFrames, dashHoldFrame, Time.time - dashStartTime, dashTransitionFrameTime);
 
     // Koşu animasyonunun oynama hızı = yatay hız / normal koşu hızı (sınırlarla). Duvar koşusunda dikey hız da sayılır
     private void UpdateRunSpeed()
@@ -218,13 +319,13 @@ public class PlayerSpriteAnimator : MonoBehaviour
                 if (elapsed >= takeoffTime) SetPhase(AirPhase.Rise);
                 break;
             case AirPhase.Rise:
-                // Yükseliş kareleri (1, 2) birer kare gösterilir, sonra yükseliş sürse de tepe karesi (3) tutulur
-                // (2'de beklemek "yaylanma" gibi görünüyordu). Kısa zıplamada kareler bitmeden de tepeye geçilir
-                int riseCount = riseFrames != null ? riseFrames.Length : 0;
-                if (elapsed >= riseCount * riseFrameTime || up <= peakSpeed) SetPhase(AirPhase.Peak);
+                // Yükseliş kareleri sırayla gösterilir, sonuncusu (zıplama 2) tepeye varana kadar tutulur.
+                // Kısa zıplamada kareler bitmeden de tepeye geçilir
+                if (up <= peakSpeed) SetPhase(AirPhase.Peak);
                 break;
             case AirPhase.Peak:
-                if (up < -peakSpeed) SetPhase(AirPhase.PeakToFall);
+                // Geçiş karesi yoksa doğrudan düşüş
+                if (up < -peakSpeed) SetPhase(peakToFallFrame != null ? AirPhase.PeakToFall : AirPhase.Fall);
                 break;
             case AirPhase.PeakToFall:
                 if (elapsed >= peakToFallTime) SetPhase(AirPhase.Fall);
