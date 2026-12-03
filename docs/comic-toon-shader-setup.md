@@ -99,6 +99,17 @@ Kod parçaları hazır: `Assets/Shaders/ComicToon/ComicToonLighting.hlsl` ve `Co
 1. **Multiply**: Specular keyword çıkışı × MainLightToon.Color
 2. Sonucu **Fragment > Base Color**'a bağla. **Save Asset**.
 
+### 1.10b Ek ışıklar (Point / Spot) — eklendi
+Graph **Unlit** kalmalı (Lit'e çevrilirse Unity kendi ışıklandırmasını üstüne ekler ve toon görünüm bozulur).
+1. **Custom Function**: File, `ComicToonLighting.hlsl`, Name: `AdditionalLightsToon`
+   - Inputs: `WorldPos` (Vector3), `Normal` (Vector3), `Threshold` (Float), `Softness` (Float), `BandCount` (Float)
+   - Outputs: `Color` (Vector3), `Lit` (Float)
+   - Bağla: Position(World), Normal Vector(World), Shadow Threshold, Shadow Softness, Band Count.
+2. **Maximum**: A = ToonRamp (Nokta).Lit, B = AdditionalLightsToon.Lit → Halftone'un `Lit` girişine (lamba altında noktalar küçülür).
+3. **Multiply**: Base Color × AdditionalLightsToon.Color.
+4. **Add**: (1.10'daki son Multiply) + (3. adımdaki Multiply) → **Fragment > Base Color**.
+Sonuç: ek ışıklar ışığın renginde, bantlı ve keskin sınırlı aydınlık lekeleri çizer. Ek ışık yoksa görünüm değişmez. Ek ışıklarda eşik en az 0.05 kullanılır (Shadow Threshold eksiye çekilse bile ışık ulaşmayan yer boyanmaz).
+
 ### 1.11 Test materyali
 1. `ComicToon` shader'ına sağ tık > **Create > Material**, adı `M_ComicToon_Test`.
 2. Boş bir sahnede bir **Cube**, bir **Sphere**, altlarına büyük bir **Plane** koy, hepsine `M_ComicToon_Test` ver. Sahnede bir **Directional Light** olsun (Shadow Type: Soft ya da Hard Shadows).

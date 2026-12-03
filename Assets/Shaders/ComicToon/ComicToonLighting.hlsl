@@ -42,25 +42,79 @@ void ToonRamp_float(float3 Normal, float3 LightDir, float ShadowAtten, float Thr
 // Çok bantlı aydınlık: 0 = en koyu bant, 1 = en açık bant; aradaki bantlar eşit adımlarla.
 // BandCount 2 iken ToonRamp ile birebir aynıdır (tek sınır Threshold'da). 3 ve üstünde Threshold ile tam aydınlık (1) arasına ek sınırlar konur.
 // Renk graph'ta lerp(Gölge, Ana Renk, Lit) ile seçildiği için ara bantlar otomatik olarak ana renk ile gölge rengi arasındaki tonlar olur.
-void ToonBands_float(float3 Normal, float3 LightDir, float ShadowAtten, float Threshold, float Softness, float BandCount, out float Lit)
+// Bant hesabı (ToonBands ve ek ışıklar ortak kullanır): x'i BandCount banda böler, 0..1 döndürür
+float ComicToonBandValue(float x, float Threshold, float Softness, float BandCount)
 {
-    float ndotl = dot(normalize(Normal), normalize(LightDir));
-    // Gölge düşen yer ışığa baksa bile en koyu bantta kalsın
-    float x = min(ndotl, ShadowAtten);
     float soft = max(Softness, 1e-4);
     // Bant sayısı tam sayı ve en az 2
     int bands = max(2, (int)round(BandCount));
     int edges = bands - 1;
 
-    Lit = 0.0;
+    float lit = 0.0;
     [loop]
     for (int i = 0; i < edges; i++)
     {
         // Sınırlar: Threshold'dan başlayıp 1'e doğru eşit aralıklarla
         float edge = Threshold + (1.0 - Threshold) * ((float)i / (float)edges);
-        Lit += smoothstep(edge - soft, edge + soft, x);
+        lit += smoothstep(edge - soft, edge + soft, x);
     }
-    Lit /= (float)edges;
+    return lit / (float)edges;
+}
+
+void ToonBands_float(float3 Normal, float3 LightDir, float ShadowAtten, float Threshold, float Softness, float BandCount, out float Lit)
+{
+    float ndotl = dot(normalize(Normal), normalize(LightDir));
+    // Gölge düşen yer ışığa baksa bile en koyu bantta kalsın
+    float x = min(ndotl, ShadowAtten);
+    Lit = ComicToonBandValue(x, Threshold, Softness, BandCount);
+}
+
+#if !defined(SHADERGRAPH_PREVIEW)
+// Tek bir ek ışığın toon katkısı: yön, mesafe zayıflaması ve gölge birlikte bantlanır, böylece ışık lekesi keskin sınırlı olur
+void ComicToonAccumulateLight(Light light, float3 n, float Threshold, float Softness, float BandCount, inout float3 color, inout float lit)
+{
+    float x = saturate(dot(n, light.direction)) * light.distanceAttenuation * light.shadowAttenuation;
+    // Ek ışıkta x hiç ışık yokken 0'dır: eşik eksiye çekilmişse (ana ışıkta gölgeyi daraltmak için) ışık ulaşmayan yerler de
+    // aydınlık sayılırdı. Bu yüzden ek ışıklar için eşik en az MinAdditionalThreshold
+    const float MinAdditionalThreshold = 0.05;
+    float b = ComicToonBandValue(x, max(Threshold, MinAdditionalThreshold), Softness, BandCount);
+    color += light.color * b;
+    lit = max(lit, b);
+}
+#endif
+
+// Ek ışıklar (Point / Spot, ana ışık dışındaki Directional): ışık renginde, keskin sınırlı aydınlık lekeleri.
+// Color: ışıkların toplam rengi (graph'ta Base Color ile çarpılıp sonuca eklenir). Lit: en güçlü ek ışığın bant değeri (0..1),
+// halftone noktalarını küçültmek için kullanılır (lamba altında koyu nokta kalmasın).
+// Ek ışık yoksa ya da önizlemedeyse Color = 0, Lit = 0 döner: sadece ana ışıklı görünüm hiç değişmez.
+// PC (Forward+) ve mobil (Forward) renderer'larında çalışır; keyword'leri graph'taki "Keep Lighting Variants" sağlar.
+void AdditionalLightsToon_float(float3 WorldPos, float3 Normal, float Threshold, float Softness, float BandCount, out float3 Color, out float Lit)
+{
+    Color = float3(0.0, 0.0, 0.0);
+    Lit = 0.0;
+#if !defined(SHADERGRAPH_PREVIEW) && defined(_ADDITIONAL_LIGHTS)
+    float3 n = normalize(Normal);
+
+    // Forward+ ışık döngüsü ekrandaki konumu ister
+    InputData inputData = (InputData)0;
+    inputData.positionWS = WorldPos;
+    float4 screenPos = ComputeScreenPos(TransformWorldToHClip(WorldPos));
+    inputData.normalizedScreenSpaceUV = screenPos.xy / screenPos.w;
+
+    uint pixelLightCount = GetAdditionalLightsCount();
+
+  #if USE_CLUSTER_LIGHT_LOOP
+    // Forward+: ana ışık dışındaki Directional ışıklar ayrı listede
+    [loop] for (uint dirIndex = 0; dirIndex < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); dirIndex++)
+    {
+        ComicToonAccumulateLight(GetAdditionalLight(dirIndex, WorldPos, half4(1, 1, 1, 1)), n, Threshold, Softness, BandCount, Color, Lit);
+    }
+  #endif
+
+    LIGHT_LOOP_BEGIN(pixelLightCount)
+        ComicToonAccumulateLight(GetAdditionalLight(lightIndex, WorldPos, half4(1, 1, 1, 1)), n, Threshold, Softness, BandCount, Color, Lit);
+    LIGHT_LOOP_END
+#endif
 }
 
 // Halftone (baskı noktası) maskesi: 1 = nokta (gölge rengi), 0 = taban renk.
