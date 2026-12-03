@@ -2808,18 +2808,6 @@ PrefabInstance:
       propertyPath: dashSound
       value: 
       objectReference: {fileID: 8300000, guid: 635b5fd9db7991940948f800b178844f, type: 3}
-    - target: {fileID: 5435524720068165554, guid: 56765718ebfd25448a493e48c993aea6, type: 3}
-      propertyPath: dashSound.Array.size
-      value: 2
-      objectReference: {fileID: 0}
-    - target: {fileID: 5435524720068165554, guid: 56765718ebfd25448a493e48c993aea6, type: 3}
-      propertyPath: 'dashSound.Array.data[0]'
-      value: 
-      objectReference: {fileID: 8300000, guid: 82dd8cb828b545c41b1a61911a9b473f, type: 3}
-    - target: {fileID: 5435524720068165554, guid: 56765718ebfd25448a493e48c993aea6, type: 3}
-      propertyPath: 'dashSound.Array.data[1]'
-      value: 
-      objectReference: {fileID: 8300000, guid: e38a0e74ac04b474f96e9aca0601031d, type: 3}
     - target: {fileID: 8550790304787940975, guid: 56765718ebfd25448a493e48c993aea6, type: 3}
       propertyPath: m_Name
       value: Player

@@ -1515,7 +1515,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5c60ccf296986f546834f51121e02820, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerMotor
-  runSpeed: 6
+  runSpeed: 8
   airDeceleration: 1.5
   minAirSpeed: 5
   boostDecayRate: 8
@@ -1524,6 +1524,7 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 1536
   groundCheckDistance: 0.1
+  maxWalkableSlope: 45
   frontalHitThreshold: 0.7
   stepTolerance: 0.15
   wallRunTilt: -10
@@ -1579,7 +1580,8 @@ MonoBehaviour:
     m_Bits: 1024
   phaseVisualHold: 0.15
   dodgeGraceTime: 0.2
-  dashSound: []
+  dashSound:
+  - {fileID: 8300000, guid: b7a95e78be116704ea5b65b70f637966, type: 3}
   playerAudioSource: {fileID: 0}
 --- !u!114 &467729156314950423
 MonoBehaviour:
