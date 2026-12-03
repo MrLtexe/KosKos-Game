@@ -3711,7 +3711,7 @@
     "m_ObjectId": "b8cc6ee50a114e39b0e84ecc9390dabd",
     "m_Title": "4) Birleştirme ve çıkış",
     "m_Position": {
-        "x": 464.9999084472656,
+        "x": 465.0,
         "y": -88.0
     }
 }
@@ -4732,7 +4732,7 @@
     "m_Title": "3) Parlama (specular)",
     "m_Position": {
         "x": -1405.0,
-        "y": 500.9999694824219
+        "y": 501.0
     }
 }
 

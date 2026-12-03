@@ -53,7 +53,7 @@ Material:
     m_Floats:
     - _AlphaClip: 0
     - _AlphaToMask: 0
-    - _BandCount: 3
+    - _BandCount: 4
     - _Blend: 0
     - _BlendModePreserveSpecular: 1
     - _CastShadows: 1
@@ -70,7 +70,7 @@ Material:
     - _ReceiveShadows: 1
     - _SPECULAR: 0
     - _ShadowSoftness: 0.02
-    - _ShadowThreshold: -0.24
+    - _ShadowThreshold: 0.2
     - _SpecularSize: 0.96
     - _SrcBlend: 1
     - _SrcBlendAlpha: 1
