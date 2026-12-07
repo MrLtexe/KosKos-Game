@@ -51,3 +51,11 @@ MonoBehaviour:
     displayNameTr: Tutorial
     belgeTitleTr: Tutorial
     belgeTextTr: abc
+  - id: L5
+    displayName: Broken Elevator
+    sceneName: Level_05
+    belgeTitle: Broken Elevator
+    belgeText: abc
+    displayNameTr: Broken Elevator
+    belgeTitleTr: Broken Elevator
+    belgeTextTr: abc
