@@ -89,6 +89,8 @@ public class DroneHover : MonoBehaviour
 
     private void Update()
     {
+        if (RewindManager.IsWorldFrozen) return;
+
         // Öldürülen dron hareket etmez
         if (body == null || !body.IsDead)
         {

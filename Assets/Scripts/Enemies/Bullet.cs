@@ -35,7 +35,7 @@ public class Bullet : MonoBehaviour, ISwordHittable
 
     private Rigidbody rb;
     private Vector3 velocity;
-    private float spawnTime;
+    private float age;
     private bool reflected;
     private EnemyBody owner;
     private BulletPool pool;
@@ -65,7 +65,7 @@ public class Bullet : MonoBehaviour, ISwordHittable
         reflected = false;
         velocity = direction * speed;
         velocity.z = 0f;
-        spawnTime = Time.time;
+        age = 0f;
         transform.position = position;
         gameObject.SetActive(true);
         // Havuzdan tekrar kullanılan merminin eski konumdan interpolasyonla "kaymasını" önler
@@ -74,7 +74,10 @@ public class Bullet : MonoBehaviour, ISwordHittable
 
     private void FixedUpdate()
     {
-        if (Time.time >= spawnTime + lifetime)
+        if (RewindManager.IsWorldFrozen) return;
+
+        age += Time.fixedDeltaTime;
+        if (age >= lifetime)
         {
             Despawn();
             return;
@@ -107,8 +110,8 @@ public class Bullet : MonoBehaviour, ISwordHittable
 
     private void OnTriggerEnter(Collider other)
     {
-        // Geri gönderilen mermi hiçbir şeye takılmaz; isabeti FixedUpdate'te garanti edilir
-        if (reflected) return;
+        // Geri gönderilen mermi veya geri sarma sırasında hiçbir şeye takılmaz; isabeti FixedUpdate'te garanti edilir
+        if (reflected || RewindManager.IsWorldFrozen) return;
 
         if ((levelLayers.value & (1 << other.gameObject.layer)) != 0)
         {
@@ -142,7 +145,7 @@ public class Bullet : MonoBehaviour, ISwordHittable
         if (!parryable || reflected || !source.ParryUnlocked) return false;
 
         reflected = true;
-        spawnTime = Time.time;
+        age = 0f;
         // Sahibi, geri dönen mermi kendisine varana kadar ateş etmez
         if (owner != null && owner.TryGetComponent(out EnemyShooter shooter)) shooter.OnBulletReflected();
         // Kılıç izinin mermiye bakan yerinde küçük kıvılcım

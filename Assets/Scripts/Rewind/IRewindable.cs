@@ -13,6 +13,13 @@ public interface IRewindable
     void OnEndRewind(bool completed);
 }
 
+// Sadece belirli anlarda durumu değişen nesneler (kırılma, toplanabilir, batarya, düşman ölümü vb.)
+// için olay bazlı geri sarma arayüzü. Her kare kayıt yerine sadece olay anı kaydedilir.
+public interface IRewindEventTarget
+{
+    void OnRewindUndoEvent(int eventCode);
+}
+
 // Geri sarma tamponları için sıfır bellek tahsisli (zero-GC) ortak yardımcılar.
 public static class RewindUtils
 {

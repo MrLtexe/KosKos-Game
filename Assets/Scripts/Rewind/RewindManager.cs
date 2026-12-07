@@ -11,6 +11,8 @@ public class RewindManager : MonoBehaviour
 {
     public static RewindManager Instance { get; private set; }
     public static bool IsRewinding => Instance != null && Instance.state == RewindState.Rewinding;
+    // Ölüm patlaması veya geri sarma boyunca dünya akışı (mermiler, düşman devriyesi vb.) dondurulur
+    public static bool IsWorldFrozen => Instance != null && Instance.state != RewindState.Recording;
 
     [Header("Kayıt Ayarları")]
     [Tooltip("Saniyede alınan kayıt sayısı (Hz). 30 Hz mobilde hafif ve geri sarmada akıcıdır.")]
@@ -37,10 +39,18 @@ public class RewindManager : MonoBehaviour
 
     private enum RewindState { Recording, FrozenAtDeath, Rewinding }
 
+    private struct RewindEvent
+    {
+        public float time;
+        public IRewindEventTarget target;
+        public int eventCode;
+    }
+
     private const int DefaultCapacity = 2048;
 
     private readonly List<IRewindable> tracks = new List<IRewindable>(16);
     private readonly List<float> sampleTimes = new List<float>(DefaultCapacity);
+    private readonly List<RewindEvent> eventLog = new List<RewindEvent>(128);
 
     private RewindState state = RewindState.Recording;
     private PlayerDeath playerDeath;
@@ -165,6 +175,7 @@ public class RewindManager : MonoBehaviour
         recordingTime = 0f;
         currentInterval = baseInterval;
         sampleTimes.Clear();
+        eventLog.Clear();
 
         for (int i = 0; i < tracks.Count; i++)
         {
@@ -172,6 +183,18 @@ public class RewindManager : MonoBehaviour
         }
 
         CaptureSample();
+    }
+
+    // Kırılma, toplanabilir alma, düşman ölümü gibi ayrık olayları zaman damgasıyla kaydeder (sıfır GC)
+    public void RecordEvent(IRewindEventTarget target, int eventCode = 0)
+    {
+        if (state != RewindState.Recording || target == null) return;
+        eventLog.Add(new RewindEvent
+        {
+            time = recordingTime,
+            target = target,
+            eventCode = eventCode
+        });
     }
 
     // Ölüm anında son kareyi yakalar ve patlama süresince yeni kayıt alımını durdurur
@@ -227,6 +250,8 @@ public class RewindManager : MonoBehaviour
     {
         if (!HasRecording)
         {
+            UndoEventsAfter(float.NegativeInfinity);
+            state = RewindState.Recording;
             onRewindVisualsReady?.Invoke();
             yield break;
         }
@@ -250,6 +275,7 @@ public class RewindManager : MonoBehaviour
         RewindStarted?.Invoke();
 
         int cursor = sampleTimes.Count - 2;
+        int eventCursor = eventLog.Count - 1;
         float elapsed = 0f;
 
         while (elapsed < rewindDuration)
@@ -276,13 +302,28 @@ public class RewindManager : MonoBehaviour
                     tracks[i].EvaluateRewind(indexA, indexB, alpha, progress01);
                 }
 
+                // Zaman geriye akarken bu andan sonra yaşanmış ayrık olayları sırayla geri al
+                while (eventCursor >= 0 && eventLog[eventCursor].time >= targetTime)
+                {
+                    RewindEvent ev = eventLog[eventCursor];
+                    eventCursor--;
+                    ev.target?.OnRewindUndoEvent(ev.eventCode);
+                }
+
                 elapsed += Time.unscaledDeltaTime;
             }
 
             yield return null;
         }
 
-        // Tam başlangıç karesine (SafeZone anı) oturt
+        // Kalan olayları temizle ve tam başlangıç karesine (SafeZone anı) oturt
+        while (eventCursor >= 0)
+        {
+            RewindEvent ev = eventLog[eventCursor];
+            eventCursor--;
+            ev.target?.OnRewindUndoEvent(ev.eventCode);
+        }
+
         for (int i = 0; i < tracks.Count; i++)
         {
             tracks[i].EvaluateRewind(0, 0, 0f, 1f);
@@ -291,5 +332,30 @@ public class RewindManager : MonoBehaviour
 
         state = RewindState.Recording;
         RewindFinished?.Invoke();
+    }
+
+    // Ölüm/sarma iptal edilirse (ör. sahne/obje devre dışı kalırsa) tüm takipçileri güvenli biçimde normale döndürür
+    public void CancelRewind()
+    {
+        if (state == RewindState.Rewinding)
+        {
+            for (int i = 0; i < tracks.Count; i++)
+            {
+                tracks[i].OnEndRewind(false);
+            }
+            RewindFinished?.Invoke();
+        }
+        state = RewindState.Recording;
+    }
+
+    private void UndoEventsAfter(float thresholdTime)
+    {
+        for (int i = eventLog.Count - 1; i >= 0; i--)
+        {
+            if (eventLog[i].time >= thresholdTime)
+            {
+                eventLog[i].target?.OnRewindUndoEvent(eventLog[i].eventCode);
+            }
+        }
     }
 }

@@ -26,6 +26,7 @@ public class PlayerDeath : MonoBehaviour
     // Ölüm anında hangi görsellerin açık olduğu; yeniden doğuşta sadece onlar geri açılır
     private bool[] rendererStates;
     private bool renderersHidden;
+    private Coroutine respawnCoroutine;
     // Geçici sayaç; asıl ölüm sayacı (A.4) bölüm akışı ile gelecek
     private int deathCount;
 
@@ -56,6 +57,16 @@ public class PlayerDeath : MonoBehaviour
     private void OnDisable()
     {
         motor.HitObstacle -= Die;
+        if (respawnCoroutine != null)
+        {
+            StopCoroutine(respawnCoroutine);
+            respawnCoroutine = null;
+            if (useRewind && RewindManager.Instance != null) RewindManager.Instance.CancelRewind();
+            motor.SetRewinding(false);
+            motor.SetFrozen(false);
+            RestoreRenderers();
+            IsDead = false;
+        }
     }
 
     public void Die()
@@ -71,7 +82,8 @@ public class PlayerDeath : MonoBehaviour
         if (useRewind && RewindManager.Instance != null) RewindManager.Instance.NotifyPlayerDied();
         motor.SetFrozen(true);
         HideRenderers();
-        StartCoroutine(RespawnRoutine());
+        if (respawnCoroutine != null) StopCoroutine(respawnCoroutine);
+        respawnCoroutine = StartCoroutine(RespawnRoutine());
     }
 
     // TEST: ölmeden, bekleme olmadan aktif güvenli alanda yeniden doğar (bölüm atlama/tekrar).
@@ -91,11 +103,17 @@ public class PlayerDeath : MonoBehaviour
     {
         yield return new WaitForSeconds(respawnDelay);
 
-        if (useRewind && RewindManager.Instance != null && RewindManager.Instance.HasRecording)
+        if (useRewind && RewindManager.Instance != null)
         {
             yield return StartCoroutine(RewindManager.Instance.PlayRewindRoutine(RestoreRenderers));
         }
 
+        respawnCoroutine = null;
+        CompleteRespawn();
+    }
+
+    private void CompleteRespawn()
+    {
         motor.ResetState(SafeZone.CurrentSpawnPosition);
         motor.SetFrozen(false);
         RestoreRenderers();

@@ -179,6 +179,7 @@ public class TravelBubble : MonoBehaviour
 
     private void FixedUpdate()
     {
+        if (RewindManager.IsWorldFrozen) return;
         if (state != State.Waiting && state != State.Traveling) return;
 
         // Kilit başka yerden sıfırlandıysa yolculuğu bitir
@@ -242,6 +243,9 @@ public class TravelBubble : MonoBehaviour
 
     private void ResetBubble()
     {
+        // Ölüm donması / geri sarma sırasında zamanlayıcıyla zamansız belirmesin; sarma bitince AnyPlayerRespawned resetler
+        if (RewindManager.IsWorldFrozen) return;
+
         CancelInvoke(nameof(ResetBubble));
         if (rider != null) return;
         Enter(State.Ready);

@@ -86,6 +86,7 @@ public class LevelRun : MonoBehaviour
         if (playerDeath != null)
         {
             playerDeath.Died += OnPlayerDied;
+            playerDeath.Respawned += OnPlayerRespawned;
             // GEÇİCİ kostüm: giyili kostümün rengi
             if (playerDeath.TryGetComponent(out ChargeTintPlaceholder tint))
             {
@@ -102,7 +103,11 @@ public class LevelRun : MonoBehaviour
 
     private void OnDestroy()
     {
-        if (playerDeath != null) playerDeath.Died -= OnPlayerDied;
+        if (playerDeath != null)
+        {
+            playerDeath.Died -= OnPlayerDied;
+            playerDeath.Respawned -= OnPlayerRespawned;
+        }
         SafeZone.Activated -= OnSafeZoneActivated;
         if (Current == this) Current = null;
     }
@@ -128,9 +133,22 @@ public class LevelRun : MonoBehaviour
     {
         if (IsFinished) return;
         Deaths++;
-        // Güvenli alana ulaşmadan ölününce elde olanlar geri gelir
+    }
+
+    // Güvenli alana ulaşmadan ölününce elde olanlar geri sarma / yeniden doğuş bitiminde iade edilir
+    private void OnPlayerRespawned()
+    {
+        if (IsFinished) return;
         foreach (Collectible c in held) c.Reappear();
         held.Clear();
+    }
+
+    // Geri sarma sırasında bir toplanabilirin alındığı ana dönüldüğünde onu elde olmaktan çıkarır
+    public void OnCollectibleRewound(Collectible collectible)
+    {
+        if (IsFinished || collectible == null) return;
+        held.Remove(collectible);
+        collectible.Reappear();
     }
 
     private void SecureHeld()

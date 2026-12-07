@@ -92,13 +92,13 @@ public class EnemyShooter : MonoBehaviour
             return;
         }
         playerDeath = player.GetComponent<PlayerDeath>();
-        playerDeath.Died += OnPlayerDied;
+        playerDeath.Respawned += OnPlayerRespawned;
         lastGroundY = player.Position.y;
     }
 
     private void OnDestroy()
     {
-        if (playerDeath != null) playerDeath.Died -= OnPlayerDied;
+        if (playerDeath != null) playerDeath.Respawned -= OnPlayerRespawned;
     }
 
     private void OnEnable()
@@ -238,9 +238,9 @@ public class EnemyShooter : MonoBehaviour
         telegraph.Hide();
     }
 
-    private void OnPlayerDied()
+    private void OnPlayerRespawned()
     {
-        // Oyuncu yeniden doğduğunda ekranda mermi kalmasın ve nişan baştan başlasın
+        // Yeniden doğuş tamamlandığında ekranda mermi kalmasın ve nişan baştan başlasın
         ResetCycle();
         pool.ReturnAll();
     }
