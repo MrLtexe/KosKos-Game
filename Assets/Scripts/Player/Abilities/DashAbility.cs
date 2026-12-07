@@ -31,7 +31,7 @@ public class DashAbility : MonoBehaviour
 
     [Header("Ses Efekti")]
     [Tooltip("Atılma ses efekti.")]
-    [SerializeField] private AudioClip[] dashSound;
+    [SerializeField] private AudioClip dashSound;
 
     [Tooltip("Ses efektini çalacak AudioSource (boş bırakılırsa bu objedeki AudioSource kullanılır).")]
     [SerializeField] private AudioSource playerAudioSource;
@@ -116,8 +116,7 @@ public class DashAbility : MonoBehaviour
         // Atılma ses efekti
         if (dashSound != null && playerAudioSource != null)
         {
-            playerAudioSource.PlayOneShot(dashSound[0]);
-            playerAudioSource.PlayOneShot(dashSound[1]);
+            playerAudioSource.PlayOneShot(dashSound);
         }
 
         motor.SetVelocity(new Vector3(dashSpeed, 0f, 0f));

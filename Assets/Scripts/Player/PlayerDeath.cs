@@ -10,6 +10,9 @@ public class PlayerDeath : MonoBehaviour
     [Tooltip("Ölümden sonra yeniden doğmadan önce beklenen süre (sn).")]
     [SerializeField] private float respawnDelay = 0.5f;
 
+    [Tooltip("İşaretliyse oyuncu öldüğünde güvenli alana kaset gibi geriye sarılarak döner.")]
+    [SerializeField] private bool useRewind = true;
+
     public event Action Died;
     public event Action Respawned;
 
@@ -22,6 +25,7 @@ public class PlayerDeath : MonoBehaviour
     private Renderer[] renderers;
     // Ölüm anında hangi görsellerin açık olduğu; yeniden doğuşta sadece onlar geri açılır
     private bool[] rendererStates;
+    private bool renderersHidden;
     // Geçici sayaç; asıl ölüm sayacı (A.4) bölüm akışı ile gelecek
     private int deathCount;
 
@@ -37,6 +41,11 @@ public class PlayerDeath : MonoBehaviour
         motor = GetComponent<PlayerMotor>();
         renderers = GetComponentsInChildren<Renderer>();
         rendererStates = new bool[renderers.Length];
+    }
+
+    private void Start()
+    {
+        if (useRewind) RewindManager.EnsureForPlayer(this);
     }
 
     private void OnEnable()
@@ -57,8 +66,9 @@ public class PlayerDeath : MonoBehaviour
         deathCount++;
         Debug.Log($"[KosKos] Ölüm #{deathCount}");
 
-        // Önce yetenekler kendini kapatsın (ör. kılıç görseli), sonra görsel durumu kaydedilsin
+        // Önce yetenekler kendini kapatsın (ör. kılıç görseli), sonra son kare yakalanıp görseller gizlensin
         Died?.Invoke();
+        if (useRewind && RewindManager.Instance != null) RewindManager.Instance.NotifyPlayerDied();
         motor.SetFrozen(true);
         HideRenderers();
         StartCoroutine(RespawnRoutine());
@@ -74,11 +84,17 @@ public class PlayerDeath : MonoBehaviour
         motor.SetVelocity(Vector3.zero);
         Respawned?.Invoke();
         AnyPlayerRespawned?.Invoke();
+        if (useRewind && RewindManager.Instance != null) RewindManager.Instance.ResetRecording();
     }
 
     private IEnumerator RespawnRoutine()
     {
         yield return new WaitForSeconds(respawnDelay);
+
+        if (useRewind && RewindManager.Instance != null && RewindManager.Instance.HasRecording)
+        {
+            yield return StartCoroutine(RewindManager.Instance.PlayRewindRoutine(RestoreRenderers));
+        }
 
         motor.ResetState(SafeZone.CurrentSpawnPosition);
         motor.SetFrozen(false);
@@ -87,10 +103,13 @@ public class PlayerDeath : MonoBehaviour
 
         Respawned?.Invoke();
         AnyPlayerRespawned?.Invoke();
+        if (useRewind && RewindManager.Instance != null) RewindManager.Instance.ResetRecording();
     }
 
     private void HideRenderers()
     {
+        if (renderersHidden) return;
+        renderersHidden = true;
         for (int i = 0; i < renderers.Length; i++)
         {
             rendererStates[i] = renderers[i].enabled;
@@ -100,6 +119,8 @@ public class PlayerDeath : MonoBehaviour
 
     private void RestoreRenderers()
     {
+        if (!renderersHidden) return;
+        renderersHidden = false;
         for (int i = 0; i < renderers.Length; i++)
         {
             renderers[i].enabled = rendererStates[i];

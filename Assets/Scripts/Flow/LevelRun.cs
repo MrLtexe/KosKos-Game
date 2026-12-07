@@ -109,8 +109,8 @@ public class LevelRun : MonoBehaviour
 
     private void Update()
     {
-        // Sınırlı: sahne yükleme takılması veya Editor'ün Pause butonu süreye büyük bir sıçrama eklemesin
-        if (!IsFinished && !Paused) Elapsed += Mathf.Min(Time.unscaledDeltaTime, Time.maximumDeltaTime);
+        // Sınırlı: sahne yükleme takılması veya Editor'ün Pause butonu süreye büyük bir sıçrama eklemesin; geri sarmada da durur
+        if (!IsFinished && !Paused && !RewindManager.IsRewinding) Elapsed += Mathf.Min(Time.unscaledDeltaTime, Time.maximumDeltaTime);
     }
 
     public void OnCollected(Collectible collectible)

@@ -79,6 +79,8 @@ public class PlayerMotor : MonoBehaviour
     private float currentSpeed;
     private object controlOwner;
     private bool frozen;
+    private bool rewinding;
+    private RigidbodyInterpolation savedInterpolation;
     // Yeteneklerin verdiği ek X ve Z eğimi (derece)
     private float tiltX;
     private float tiltZ;
@@ -120,7 +122,7 @@ public class PlayerMotor : MonoBehaviour
 
     private void FixedUpdate()
     {
-        if (frozen) return;
+        if (frozen || rewinding) return;
 
         // Önce zemin kontrolü: Landed içinde tetiklenen zıplama aşağıdaki hız hesabında kaybolmasın
         UpdateGrounded();
@@ -201,7 +203,7 @@ public class PlayerMotor : MonoBehaviour
 
     private void CheckFrontalHit(Collision collision)
     {
-        if (frozen) return;
+        if (frozen || rewinding) return;
 
         // Boost'luyken kırılabilire önden çarpmak onu kırar (D.3), ölüm olmaz
         Breakable breakable = IsBoosted ? collision.collider.GetComponentInParent<Breakable>() : null;
@@ -327,6 +329,7 @@ public class PlayerMotor : MonoBehaviour
     // Hep X ekseni etrafında döner: baş aşağıyken de yüz ileri bakar
     private void Update()
     {
+        if (rewinding) return;
         float target = SurfaceTargetAngle;
         if (Mathf.Approximately(surfaceAngle, target)) return;
 
@@ -366,6 +369,33 @@ public class PlayerMotor : MonoBehaviour
     {
         frozen = value;
         rb.linearVelocity = Vector3.zero;
+    }
+
+    // Geri sarma sırasında çarpışma, interpolasyon ve fizik güncellemesini devre dışı bırakır
+    public void SetRewinding(bool value)
+    {
+        if (rewinding == value) return;
+        rewinding = value;
+        if (value)
+        {
+            savedInterpolation = rb.interpolation;
+            rb.interpolation = RigidbodyInterpolation.None;
+            rb.detectCollisions = false;
+            rb.linearVelocity = Vector3.zero;
+        }
+        else
+        {
+            rb.interpolation = savedInterpolation;
+            rb.detectCollisions = true;
+        }
+    }
+
+    // Geri sarma sırasında konumu doğrudan uygular
+    public void SyncRewindTransform(Vector3 position, Quaternion rotation)
+    {
+        rb.position = position;
+        rb.rotation = rotation;
+        transform.SetPositionAndRotation(position, rotation);
     }
 
     // Yeniden doğuşta konumu ve tüm hareket durumunu sıfırlar

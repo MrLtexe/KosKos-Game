@@ -63,6 +63,9 @@ public class CameraFollow : MonoBehaviour
     private PlayerDeath targetDeath;
     private BoostChargeAbility targetBoost;
 
+    public Vector3 Offset => offset;
+    public bool RewindControlled { get; set; }
+
     private float shakeStrength;
     private float shakeDuration;
     private float shakeEndTime;
@@ -105,6 +108,8 @@ public class CameraFollow : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (RewindControlled) return;
+
         // Şarj başlayınca kamera sağa kayar, her adımda biraz daha uzaklaşır; bırakınca geri döner
         Vector3 shiftGoal = ChargeShiftGoal();
         chargeShift = new Vector3(

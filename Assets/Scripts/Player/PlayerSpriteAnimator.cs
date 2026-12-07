@@ -203,6 +203,37 @@ public class PlayerSpriteAnimator : MonoBehaviour
         animator.Play(runStateName, 0, 0f);
     }
 
+    // Geri sarma sırasında poz seçimini durdurur; sarma bitince normal animasyona sıfırdan döner
+    public void SetRewindPlayback(bool active)
+    {
+        if (active)
+        {
+            enabled = false;
+            animator.enabled = false;
+        }
+        else
+        {
+            ResetVisualState();
+            enabled = true;
+        }
+    }
+
+    public void ResetVisualState()
+    {
+        inAir = false;
+        dashing = false;
+        charging = false;
+        boostPosing = false;
+        chargeReachedStep = 0;
+        dashReleasedTime = float.PositiveInfinity;
+        ignoreGroundUntil = float.NegativeInfinity;
+        if (animator != null)
+        {
+            animator.enabled = true;
+            animator.Play(runStateName, 0, 0f);
+        }
+    }
+
     private void StartDash()
     {
         dashing = true;
