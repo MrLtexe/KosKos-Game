@@ -62,6 +62,7 @@ public class EnemyShooter : MonoBehaviour
 
     // Oyuncuyu gördü ve atış döngüsünde (nişan veya soğuma); devriye dronları bu sürede yerinde durur
     public bool IsEngaged => state != State.Idle;
+    public AimTelegraph Telegraph => telegraph;
     private Vector3 aimDirection = Vector3.left;
 
     // Yumuşatılmış nişan noktası ve oyuncunun en son yerde koştuğu yükseklik

@@ -53,8 +53,32 @@ public class LaunchPad : MonoBehaviour
         basePosition = transform.localPosition;
     }
 
+    private void OnEnable()
+    {
+        PlayerDeath.AnyPlayerRespawned += ResetBoing;
+    }
+
+    private void OnDisable()
+    {
+        PlayerDeath.AnyPlayerRespawned -= ResetBoing;
+    }
+
+    private void ResetBoing()
+    {
+        boinging = false;
+        transform.localScale = baseScale;
+        transform.localPosition = basePosition;
+    }
+
+    public void SyncRewindTransform(Vector3 localPos, Vector3 localScale)
+    {
+        transform.localPosition = localPos;
+        transform.localScale = localScale;
+    }
+
     private void Update()
     {
+        if (RewindManager.IsWorldFrozen) return;
         UpdateContrails();
         if (!boinging) return;
 
@@ -133,6 +157,7 @@ public class LaunchPad : MonoBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
+        if (RewindManager.IsWorldFrozen) return;
         Rigidbody body = other.attachedRigidbody;
         if (body == null || !body.TryGetComponent(out PlayerMotor motor)) return;
         if (!body.TryGetComponent(out PlayerDeath death) || !body.TryGetComponent(out JumpAbility jump)) return;

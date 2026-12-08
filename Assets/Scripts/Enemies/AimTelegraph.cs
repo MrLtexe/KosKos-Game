@@ -19,6 +19,14 @@ public class AimTelegraph : MonoBehaviour
 
     private LineRenderer line;
     private Material material;
+    private Vector3 currentOrigin;
+    private Vector3 currentDirection;
+    private bool isLocked;
+
+    public bool IsVisible => line != null && line.enabled;
+    public bool IsLocked => isLocked;
+    public Vector3 CurrentOrigin => currentOrigin;
+    public Vector3 CurrentDirection => currentDirection;
 
     private void Awake()
     {
@@ -42,6 +50,9 @@ public class AimTelegraph : MonoBehaviour
 
     public void Show(Vector3 origin, Vector3 direction, bool locked)
     {
+        currentOrigin = origin;
+        currentDirection = direction;
+        isLocked = locked;
         line.SetPosition(0, origin);
         line.SetPosition(1, origin + direction * lineLength);
         material.color = locked ? lockedColor : windUpColor;

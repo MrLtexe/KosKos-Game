@@ -157,7 +157,7 @@ public class TravelBubble : MonoBehaviour
 
     private void TryCatch(Collider other)
     {
-        if (state != State.Ready) return;
+        if (state != State.Ready || RewindManager.IsWorldFrozen) return;
         Rigidbody body = other.attachedRigidbody;
         if (body == null || !body.TryGetComponent(out PlayerMotor motor)) return;
         if (!body.TryGetComponent(out PlayerDeath death) || death.IsDead) return;
@@ -255,6 +255,16 @@ public class TravelBubble : MonoBehaviour
             visual.gameObject.SetActive(true);
             visual.position = transform.position;
         }
+    }
+
+    public bool IsVisualActive => visual != null && visual.gameObject.activeSelf;
+    public Vector3 VisualPosition => visual != null ? visual.position : transform.position;
+
+    public void SetRewindVisual(bool active, Vector3 worldPosition)
+    {
+        if (visual == null) return;
+        if (visual.gameObject.activeSelf != active) visual.gameObject.SetActive(active);
+        if (active) visual.position = worldPosition;
     }
 
     private void Enter(State next)

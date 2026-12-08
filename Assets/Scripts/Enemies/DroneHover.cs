@@ -62,6 +62,13 @@ public class DroneHover : MonoBehaviour
     private PlayerMotor player;
 
     private bool Patrols => patrolOffset.magnitude > MinPatrolDistance && patrolSpeed > 0f;
+    public float PatrolClock => patrolClock;
+
+    public void SetPatrolClock(float clock)
+    {
+        patrolClock = clock;
+        anchor = Patrols ? RoutePoint() : basePosition;
+    }
 
     private void Awake()
     {

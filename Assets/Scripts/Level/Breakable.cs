@@ -3,7 +3,7 @@ using UnityEngine;
 // Kırılabilir nesne (D.3): çarpınca öldürür, ama kılıçla veya boost'luyken çarpılınca kırılır.
 // Oyuncu yeniden doğunca geri gelir; böylece alan her denemede aynıdır. Kırılınca 3B parçalara ayrılır (geçici efekt).
 [RequireComponent(typeof(Collider))]
-public class Breakable : MonoBehaviour, ISwordHittable
+public class Breakable : MonoBehaviour, ISwordHittable, IRewindEventTarget
 {
     public bool IsBroken { get; private set; }
 
@@ -37,6 +37,7 @@ public class Breakable : MonoBehaviour, ISwordHittable
     {
         if (IsBroken) return;
         IsBroken = true;
+        if (RewindManager.Instance != null) RewindManager.Instance.RecordEvent(this);
         PlayBreakEffect();
         SetPresent(false);
     }
@@ -51,6 +52,8 @@ public class Breakable : MonoBehaviour, ISwordHittable
         // .material: PlaceholderColor'ın verdiği renkli kopya (yoksa nesnenin kendi rengi)
         BreakDebrisPlaceholder.Play(bounds, renderers[0].material.color);
     }
+
+    public void OnRewindUndoEvent(int eventCode) => Restore();
 
     private void Restore()
     {

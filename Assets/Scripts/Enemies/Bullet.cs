@@ -33,6 +33,12 @@ public class Bullet : MonoBehaviour, ISwordHittable
     public Vector3 Velocity => velocity;
     public bool IsReflected => reflected;
 
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics()
+    {
+        Active.Clear();
+    }
+
     private Rigidbody rb;
     private Vector3 velocity;
     private float age;
@@ -156,5 +162,20 @@ public class Bullet : MonoBehaviour, ISwordHittable
     private void Despawn()
     {
         pool.Return(this);
+    }
+
+    public void SetRewindMode(bool active)
+    {
+        if (rb == null) rb = GetComponent<Rigidbody>();
+        if (rb != null)
+        {
+            rb.interpolation = active ? RigidbodyInterpolation.None : RigidbodyInterpolation.Interpolate;
+        }
+    }
+
+    public void SyncRewindPosition(Vector3 position)
+    {
+        transform.position = position;
+        if (rb != null) rb.position = position;
     }
 }

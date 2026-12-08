@@ -4,7 +4,7 @@ using UnityEngine;
 // Düşman gövdesi: ölüm, oyuncu yeniden doğunca geri gelme ve temas ölümü.
 // Dron: kılıçla öldürülebilir. Tavan silahı: sadece savuşturulan mermiyle.
 [RequireComponent(typeof(Collider))]
-public class EnemyBody : MonoBehaviour, ISwordHittable
+public class EnemyBody : MonoBehaviour, ISwordHittable, IRewindEventTarget
 {
     [Tooltip("Kılıç doğrudan öldürebilir mi? Dron: evet. Tavan silahı: hayır (sadece geri dönen mermi öldürür).")]
     [SerializeField] private bool swordCanKill;
@@ -48,6 +48,7 @@ public class EnemyBody : MonoBehaviour, ISwordHittable
     {
         if (IsDead) return;
         IsDead = true;
+        if (RewindManager.Instance != null) RewindManager.Instance.RecordEvent(this);
         Killed?.Invoke();
 
         foreach (Collider c in colliders) c.enabled = false;
@@ -57,6 +58,8 @@ public class EnemyBody : MonoBehaviour, ISwordHittable
             renderers[i].enabled = false;
         }
     }
+
+    public void OnRewindUndoEvent(int eventCode) => Restore();
 
     private void Restore()
     {
@@ -73,7 +76,7 @@ public class EnemyBody : MonoBehaviour, ISwordHittable
     // Gövdeye her yönden temas oyuncuyu öldürür (drona basılamaz)
     private void OnTriggerEnter(Collider other)
     {
-        if (IsDead) return;
+        if (IsDead || RewindManager.IsWorldFrozen) return;
         Rigidbody body = other.attachedRigidbody;
         if (body != null && body.TryGetComponent(out PlayerDeath death))
         {

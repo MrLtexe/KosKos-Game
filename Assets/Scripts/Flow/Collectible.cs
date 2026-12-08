@@ -4,7 +4,7 @@ using UnityEngine;
 // Dokununca kaybolur ve LevelRun'a bildirir. Bir sonraki güvenli alana ulaşmadan ölünürse geri gelir.
 // Daha önceki bir oynanışta kaydedilmişse soluk görünür; yine alınabilir ama tekrar sayılmaz.
 [RequireComponent(typeof(Collider))]
-public class Collectible : MonoBehaviour
+public class Collectible : MonoBehaviour, IRewindEventTarget
 {
     public enum Kind { Belge, Kumas }
 
@@ -63,13 +63,20 @@ public class Collectible : MonoBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
-        if (taken) return;
+        if (taken || RewindManager.IsWorldFrozen) return;
         Rigidbody body = other.attachedRigidbody;
         if (body == null || !body.TryGetComponent(out PlayerDeath death) || death.IsDead) return;
 
         taken = true;
         SetPresent(false);
         if (LevelRun.Current != null) LevelRun.Current.OnCollected(this);
+        if (RewindManager.Instance != null) RewindManager.Instance.RecordEvent(this);
+    }
+
+    public void OnRewindUndoEvent(int eventCode)
+    {
+        if (LevelRun.Current != null) LevelRun.Current.OnCollectibleRewound(this);
+        else Reappear();
     }
 
     // Güvenli alana ulaşmadan ölününce toplanabilir geri gelir

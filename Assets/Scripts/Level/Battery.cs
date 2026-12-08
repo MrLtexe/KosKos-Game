@@ -3,7 +3,7 @@ using UnityEngine;
 // Batarya (C): oyuncu içinden geçince jet-çanta deposunu tamamen doldurur ve kaybolur.
 // Oyuncu yeniden doğunca geri gelir; böylece alan her denemede aynıdır.
 [RequireComponent(typeof(Collider))]
-public class Battery : MonoBehaviour
+public class Battery : MonoBehaviour, IRewindEventTarget
 {
     private Collider[] colliders;
     private Renderer[] renderers;
@@ -28,7 +28,7 @@ public class Battery : MonoBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
-        if (taken) return;
+        if (taken || RewindManager.IsWorldFrozen) return;
         Rigidbody body = other.attachedRigidbody;
         if (body == null || !body.TryGetComponent(out JetBagAbility jetBag)) return;
         // Jet-çanta kilitliyse batarya alınmaz
@@ -37,7 +37,10 @@ public class Battery : MonoBehaviour
         jetBag.Refill();
         taken = true;
         SetPresent(false);
+        if (RewindManager.Instance != null) RewindManager.Instance.RecordEvent(this);
     }
+
+    public void OnRewindUndoEvent(int eventCode) => Restore();
 
     private void Restore()
     {

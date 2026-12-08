@@ -35,6 +35,7 @@ public class RewindManager : MonoBehaviour
     [SerializeField] private AnimationCurve speedCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
 
     public event Action RewindStarted;
+    public event Action<float, float, float> RewindProgress;
     public event Action RewindFinished;
 
     private enum RewindState { Recording, FrozenAtDeath, Rewinding }
@@ -48,17 +49,20 @@ public class RewindManager : MonoBehaviour
 
     private const int DefaultCapacity = 2048;
 
-    private readonly List<IRewindable> tracks = new List<IRewindable>(16);
+    private readonly List<IRewindable> tracks = new List<IRewindable>(64);
     private readonly List<float> sampleTimes = new List<float>(DefaultCapacity);
     private readonly List<RewindEvent> eventLog = new List<RewindEvent>(128);
 
     private RewindState state = RewindState.Recording;
     private PlayerDeath playerDeath;
+    private bool worldTracksBound;
     private float recordingTime;
     private float lastSampleTime;
     private float currentInterval;
     private float baseInterval;
+    private float segmentStartLevelElapsed;
 
+    public float SegmentStartLevelElapsed => segmentStartLevelElapsed;
     public bool HasRecording => sampleTimes.Count >= 2 && (sampleTimes[sampleTimes.Count - 1] - sampleTimes[0]) >= 0.05f;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -141,6 +145,45 @@ public class RewindManager : MonoBehaviour
         {
             cam.gameObject.AddComponent<CameraRewindTrack>();
         }
+
+        if (!worldTracksBound)
+        {
+            worldTracksBound = true;
+
+            if (!TryGetComponent(out BulletRewindTrack _))
+            {
+                gameObject.AddComponent<BulletRewindTrack>();
+            }
+
+            foreach (EnemyBody enemy in FindObjectsByType<EnemyBody>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (!enemy.TryGetComponent(out EnemyRewindTrack _))
+                {
+                    enemy.gameObject.AddComponent<EnemyRewindTrack>();
+                }
+            }
+
+            foreach (TravelBubble bubble in FindObjectsByType<TravelBubble>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (!bubble.TryGetComponent(out TravelBubbleRewindTrack _))
+                {
+                    bubble.gameObject.AddComponent<TravelBubbleRewindTrack>();
+                }
+            }
+
+            foreach (LaunchPad pad in FindObjectsByType<LaunchPad>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (!pad.TryGetComponent(out LaunchPadRewindTrack _))
+                {
+                    pad.gameObject.AddComponent<LaunchPadRewindTrack>();
+                }
+            }
+
+            if (!TryGetComponent(out RewindPresentation _))
+            {
+                gameObject.AddComponent<RewindPresentation>();
+            }
+        }
     }
 
     public void Register(IRewindable track)
@@ -174,6 +217,7 @@ public class RewindManager : MonoBehaviour
         state = RewindState.Recording;
         recordingTime = 0f;
         currentInterval = baseInterval;
+        segmentStartLevelElapsed = LevelRun.Current != null ? LevelRun.Current.Elapsed : 0f;
         sampleTimes.Clear();
         eventLog.Clear();
 
@@ -277,6 +321,7 @@ public class RewindManager : MonoBehaviour
         int cursor = sampleTimes.Count - 2;
         int eventCursor = eventLog.Count - 1;
         float elapsed = 0f;
+        float prevTargetTime = endTime;
 
         while (elapsed < rewindDuration)
         {
@@ -285,6 +330,9 @@ public class RewindManager : MonoBehaviour
                 float progress01 = Mathf.Clamp01(elapsed / rewindDuration);
                 float curved = speedCurve != null ? Mathf.Clamp01(speedCurve.Evaluate(progress01)) : progress01;
                 float targetTime = Mathf.Lerp(endTime, startTime, curved);
+                float dt = Time.unscaledDeltaTime;
+                float instantSpeed = dt > 0.0001f ? Mathf.Max(0f, (prevTargetTime - targetTime) / dt) : speed;
+                prevTargetTime = targetTime;
 
                 while (cursor > 0 && sampleTimes[cursor] > targetTime)
                 {
@@ -301,6 +349,8 @@ public class RewindManager : MonoBehaviour
                 {
                     tracks[i].EvaluateRewind(indexA, indexB, alpha, progress01);
                 }
+
+                RewindProgress?.Invoke(progress01, targetTime, instantSpeed);
 
                 // Zaman geriye akarken bu andan sonra yaşanmış ayrık olayları sırayla geri al
                 while (eventCursor >= 0 && eventLog[eventCursor].time >= targetTime)
@@ -330,6 +380,7 @@ public class RewindManager : MonoBehaviour
             tracks[i].OnEndRewind(true);
         }
 
+        RewindProgress?.Invoke(1f, startTime, 0f);
         state = RewindState.Recording;
         RewindFinished?.Invoke();
     }
