@@ -99,5 +99,6 @@ public static class BreakDebrisPlaceholder
         renderer.receiveShadows = true;
         if (material == null) material = new Material(Shader.Find("Universal Render Pipeline/Particles/Lit"));
         renderer.sharedMaterial = material;
+        ParticleRewindTrack.RegisterSystem(debris);
     }
 }

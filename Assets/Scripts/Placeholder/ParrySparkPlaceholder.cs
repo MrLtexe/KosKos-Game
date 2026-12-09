@@ -70,5 +70,6 @@ public static class ParrySparkPlaceholder
         renderer.receiveShadows = false;
         if (material == null) material = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit"));
         renderer.sharedMaterial = material;
+        ParticleRewindTrack.RegisterSystem(sparks);
     }
 }

@@ -34,6 +34,12 @@ public class RewindManager : MonoBehaviour
     [Tooltip("Kaset sarma hız eğrisi (0 -> 1 ilerledikçe kayıt zamanda sondan başa dönüş eğrisi).")]
     [SerializeField] private AnimationCurve speedCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
 
+    [Tooltip("Ölüm patlaması parçacıkları da kaydedilip geri sarma başında merkeze toplansın mı?")]
+    [SerializeField] private bool recordDeathExplosion = true;
+
+    [Tooltip("Ölüm patlaması parçalarının merkeze toplanma süresi (sn).")]
+    [SerializeField] private float deathRewindDuration = 0.22f;
+
     public event Action RewindStarted;
     public event Action<float, float, float> RewindProgress;
     public event Action RewindFinished;
@@ -55,7 +61,9 @@ public class RewindManager : MonoBehaviour
 
     private RewindState state = RewindState.Recording;
     private PlayerDeath playerDeath;
+    private ParticleRewindTrack particleTrack;
     private bool worldTracksBound;
+    private float deathRecordTimer;
     private float recordingTime;
     private float lastSampleTime;
     private float currentInterval;
@@ -179,6 +187,11 @@ public class RewindManager : MonoBehaviour
                 }
             }
 
+            if (!TryGetComponent(out particleTrack))
+            {
+                particleTrack = gameObject.AddComponent<ParticleRewindTrack>();
+            }
+
             if (!TryGetComponent(out RewindPresentation _))
             {
                 gameObject.AddComponent<RewindPresentation>();
@@ -247,10 +260,29 @@ public class RewindManager : MonoBehaviour
         if (state != RewindState.Recording) return;
         CaptureSample();
         state = RewindState.FrozenAtDeath;
+        deathRecordTimer = 0f;
+        if (recordDeathExplosion && particleTrack != null)
+        {
+            particleTrack.BeginDeathRecording();
+        }
     }
 
     private void LateUpdate()
     {
+        if (state == RewindState.FrozenAtDeath)
+        {
+            if (recordDeathExplosion && Time.timeScale > 0f && particleTrack != null)
+            {
+                deathRecordTimer += Time.deltaTime;
+                if (deathRecordTimer >= baseInterval)
+                {
+                    deathRecordTimer -= baseInterval;
+                    particleTrack.RecordDeathFrame();
+                }
+            }
+            return;
+        }
+
         if (state != RewindState.Recording) return;
         if (Time.timeScale <= 0f) return;
         if (playerDeath != null && playerDeath.IsDead) return;
@@ -295,6 +327,7 @@ public class RewindManager : MonoBehaviour
         if (!HasRecording)
         {
             UndoEventsAfter(float.NegativeInfinity);
+            particleTrack?.ClearDeathRecording();
             state = RewindState.Recording;
             onRewindVisualsReady?.Invoke();
             yield break;
@@ -309,14 +342,35 @@ public class RewindManager : MonoBehaviour
         float rewindDuration = Mathf.Clamp(recordedDuration / speed, adaptiveMin, maxRewindDuration);
 
         state = RewindState.Rewinding;
+        RewindStarted?.Invoke();
+
+        // Önce ölüm patlaması parçalarını merkeze toplayıp karakteri yeniden birleştir
+        if (recordDeathExplosion && deathRewindDuration > 0f && particleTrack != null && particleTrack.HasDeathRecording)
+        {
+            particleTrack.OnBeginRewind();
+            float reassembleElapsed = 0f;
+            while (reassembleElapsed < deathRewindDuration)
+            {
+                if (Time.timeScale > 0f)
+                {
+                    float p = Mathf.Clamp01(reassembleElapsed / deathRewindDuration);
+                    float eased = p * p;
+                    particleTrack.EvaluateDeathReassembly(eased);
+                    RewindProgress?.Invoke(0f, endTime, speed * Mathf.Lerp(0.35f, 0.85f, eased));
+                    reassembleElapsed += Time.unscaledDeltaTime;
+                }
+                yield return null;
+            }
+            particleTrack.EvaluateDeathReassembly(1f);
+            particleTrack.ClearDeathRecording();
+        }
+
         onRewindVisualsReady?.Invoke();
 
         for (int i = 0; i < tracks.Count; i++)
         {
             tracks[i].OnBeginRewind();
         }
-
-        RewindStarted?.Invoke();
 
         int cursor = sampleTimes.Count - 2;
         int eventCursor = eventLog.Count - 1;
@@ -388,6 +442,7 @@ public class RewindManager : MonoBehaviour
     // Ölüm/sarma iptal edilirse (ör. sahne/obje devre dışı kalırsa) tüm takipçileri güvenli biçimde normale döndürür
     public void CancelRewind()
     {
+        particleTrack?.ClearDeathRecording();
         if (state == RewindState.Rewinding)
         {
             for (int i = 0; i < tracks.Count; i++)
