@@ -9,6 +9,8 @@ using UnityEngine;
 // Atılma: dash 1, 2, 3 (hızlı geçiş) → 4 (atılma bitene kadar tutulur). Bitince yerdeyse koşu 1'den, havadaysa düşüş karesinden devam.
 // Boost şarjı: kareler şarj kademesini gösterir: başta charge 1, 1. kademede 2, 2. kademede 3, 3. kademede koşu 3 (bırakana kadar). Bırakınca boost kazanıldıysa
 // kısa süre boost kareleri (DASH 3 → DASH 4), sonra koşu 1'den; adım 1'e ulaşmadan bırakılırsa doğrudan koşu 1.
+// Kılıç: tuşa basınca kılıç 1-5 sırayla bir kez oynar; diğer tüm karelerin üstüne yazar (koşu, zıplama, atılma, şarj).
+// Altındaki durum (koşu döngüsü, havadaki aşama) arkada sürer; kılıç bitince oradan devam edilir.
 // Kareler setup aracıyla atanır: KosKos > Animation > Setup Player Run Animation.
 [RequireComponent(typeof(SpriteRenderer), typeof(Animator))]
 public class PlayerSpriteAnimator : MonoBehaviour
@@ -47,6 +49,9 @@ public class PlayerSpriteAnimator : MonoBehaviour
     [Tooltip("Boost karesi (DASH 4): geçiş kareleri bitince boost pozu süresi dolana kadar tutulur.")]
     [SerializeField] private Sprite boostHoldFrame;
 
+    [Tooltip("Kılıç kareleri, sırayla (kılıç 1-5). Kılıç tuşuna basınca bir kez oynar.")]
+    [SerializeField] private Sprite[] swordFrames;
+
     [Header("Zamanlama")]
     [Tooltip("Atılma geçiş karelerinin her birinin süresi (sn). 1/36 = koşu karesinden 3 kat hızlı; atılma 0.2 sn sürdüğü için kısa tutulmalı.")]
     [SerializeField] private float dashTransitionFrameTime = 1f / 36f;
@@ -59,6 +64,9 @@ public class PlayerSpriteAnimator : MonoBehaviour
 
     [Tooltip("Şarj bırakılınca boost pozunun (DASH 3 + DASH 4) toplam ekranda kaldığı süre (sn). Sadece görsel; boost hızı değişmez.")]
     [SerializeField] private float boostPoseTime = 0.3f;
+
+    [Tooltip("Kılıç karelerinin her birinin süresi (sn). 0.05 x 5 kare = 0.25 sn = kılıç vuruşunun süresi.")]
+    [SerializeField] private float swordFrameTime = 0.05f;
 
     [Tooltip("Kalkış karesinin (koşu 3) ekranda kaldığı süre (sn). 1/12 = koşu animasyonunun bir karesi.")]
     [SerializeField] private float takeoffTime = 1f / 12f;
@@ -94,6 +102,7 @@ public class PlayerSpriteAnimator : MonoBehaviour
     private DashAbility dash;
     private BoostChargeAbility boost;
     private PlayerDeath death;
+    private SwordAttack sword;
 
     // Zıplanan karede motor hâlâ "yerde" diyebilir; bu süre boyunca yere değme sayılmaz (kalkış karesi iptal olmasın)
     private const float JumpGroundGrace = 0.1f;
@@ -111,6 +120,9 @@ public class PlayerSpriteAnimator : MonoBehaviour
     private int chargeReachedStep;
     private bool boostPosing;
     private float boostPoseStartTime;
+    private bool wasAttacking;
+    // Kılıç karelerinin başladığı an; kılıç oynamıyorken eksi sonsuz
+    private float swordStartTime = float.NegativeInfinity;
 
     private void Awake()
     {
@@ -121,6 +133,7 @@ public class PlayerSpriteAnimator : MonoBehaviour
         dash = GetComponentInParent<DashAbility>();
         boost = GetComponentInParent<BoostChargeAbility>();
         death = GetComponentInParent<PlayerDeath>();
+        sword = GetComponentInParent<SwordAttack>();
     }
 
     private void OnEnable()
@@ -144,6 +157,30 @@ public class PlayerSpriteAnimator : MonoBehaviour
     private void LateUpdate()
     {
         if (motor == null) return;
+
+        UpdateFrame();
+        // Kılıç en üstte: altındaki durum kendi karesini seçti, kılıç oynuyorsa üstüne yazar
+        Sprite swordFrame = CurrentSwordFrame();
+        if (swordFrame != null) spriteRenderer.sprite = swordFrame;
+    }
+
+    // Yeni vuruş başlayınca kılıç kareleri baştan oynar; ölünce hemen kesilir
+    private Sprite CurrentSwordFrame()
+    {
+        if (sword == null || swordFrames == null || swordFrames.Length == 0) return null;
+
+        bool attacking = sword.IsAttacking;
+        if (attacking && !wasAttacking) swordStartTime = Time.time;
+        wasAttacking = attacking;
+        if (death != null && death.IsDead) swordStartTime = float.NegativeInfinity;
+
+        int index = Mathf.FloorToInt((Time.time - swordStartTime) / swordFrameTime);
+        return index >= 0 && index < swordFrames.Length ? swordFrames[index] : null;
+    }
+
+    // Koşu, zıplama, atılma ve şarj karelerini seçer (kılıç hariç)
+    private void UpdateFrame()
+    {
 
         // Atılma sürerken ve bittikten sonra kısa süre kareleri atılma seçer (yerde de havada da)
         bool dashActive = dash != null && dash.IsDashing && dashHoldFrame != null;

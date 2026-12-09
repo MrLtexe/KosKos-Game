@@ -610,17 +610,24 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 3a86b6ff7e797a349b8367b2328495f8, type: 3}
   dashHoldFrame: {fileID: 21300000, guid: a9e4d90b41a6d4f448f32e5590acd939, type: 3}
   chargeTransitionFrames:
-  - {fileID: 21300000, guid: e1b9ed6ab013f5a42b93f3a5f9522e19, type: 3}
   - {fileID: 21300000, guid: ae3261b3c0267824184297001afe038b, type: 3}
+  - {fileID: 21300000, guid: e1b9ed6ab013f5a42b93f3a5f9522e19, type: 3}
   - {fileID: 21300000, guid: 16ac4191c537ae443aff002b7c855bd3, type: 3}
   chargeHoldFrame: {fileID: 21300000, guid: 076bae8b50ab7da48b39d22b52d117cc, type: 3}
   boostTransitionFrames:
   - {fileID: 21300000, guid: 203bfe2e97ef9ee469cfb5958eaa749e, type: 3}
   boostHoldFrame: {fileID: 21300000, guid: a093559107be68c4fa23fde47f24ddee, type: 3}
+  swordFrames:
+  - {fileID: 21300000, guid: e45d0b688ddac7b4e8b619b814d17a17, type: 3}
+  - {fileID: 21300000, guid: 40ce48fc3382e974ead128d7c8d63d22, type: 3}
+  - {fileID: 21300000, guid: 03c5cefa064de1b43ba83f52679c05e5, type: 3}
+  - {fileID: 21300000, guid: 76e3c7c836f937c4398cdf8ceafe7e91, type: 3}
+  - {fileID: 21300000, guid: 52c03bf1b015cba4b99dded5e4b75bfe, type: 3}
   dashTransitionFrameTime: 0.027777778
   dashHoldAfterTime: 0.1
   boostTransitionFrameTime: 0.027777778
   boostPoseTime: 0.3
+  swordFrameTime: 0.05
   takeoffTime: 0.083333336
   riseFrameTime: 0.083333336
   peakSpeed: 2.5
@@ -1554,6 +1561,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerDeath
   respawnDelay: 0.5
+  useRewind: 1
 --- !u!114 &6039278076384722662
 MonoBehaviour:
   m_ObjectHideFlags: 0

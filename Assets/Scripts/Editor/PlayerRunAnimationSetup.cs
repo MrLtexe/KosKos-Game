@@ -11,6 +11,7 @@ using UnityEngine;
 //    geçiş = 4, düşüş = 5 (3. kare kullanılmaz). Atılma kareleri (Assets/Player/dash try): geçiş = 1-3, tutulan kare = 4.
 //    Boost şarjı kareleri (Assets/Player/charge dash): adı "CHARGE" ile başlayanlar şarj (kademeye göre: başta 1, 1. kademe 2, 2. kademe 3,
 //    3. kademe koşu 3), diğerleri bırakınca gösterilen boost kareleri (geçiş = DASH 3, tutulan = DASH 4).
+//    Kılıç kareleri (Assets/Player/sword): 1-5, kılıç tuşuna basınca bir kez sırayla.
 //    Kareler kullanıcının verdiği gibidir; hiçbir kare eklenmez / çoğaltılmaz.
 //    Kareler değişince tekrar çalıştırmak yeterli; her şeyi günceller.
 public static class PlayerRunAnimationSetup
@@ -25,6 +26,8 @@ public static class PlayerRunAnimationSetup
     private const string ChargePrefix = "CHARGE";
     private const int ChargeFrameCount = 3;
     private const int BoostFrameCount = 2;
+    private const string SwordFolder = "Assets/Player/sword";
+    private const int SwordFrameCount = 5;
     // Zıplamaya geçiş karesi: koşunun 3. karesi
     private const int TakeoffRunFrame = 3;
     private const string ClipPath = FrameFolder + "/Run.anim";
@@ -83,14 +86,23 @@ public static class PlayerRunAnimationSetup
             boostFrames = null;
         }
 
+        // Kılıç: klasör yoksa ya da kare sayısı farklıysa atlanır (kılıçta kare değişmez)
+        Sprite[] swordFrames = AssetDatabase.IsValidFolder(SwordFolder) ? ImportFrames(SwordFolder) : new Sprite[0];
+        if (swordFrames.Length != SwordFrameCount)
+        {
+            Debug.LogWarning($"[KosKos] Kılıç atlandı: {SwordFolder} içinde {SwordFrameCount} kare bekleniyordu, {swordFrames.Length} bulundu.");
+            swordFrames = null;
+        }
+
         AnimationClip clip = CreateOrUpdateClip(frames);
         AnimatorController controller = GetOrCreateController(clip);
-        SetupPlayerPrefab(frames[0], controller, takeoff, jumpFrames, dashFrames, chargeFrames, boostFrames);
+        SetupPlayerPrefab(frames[0], controller, takeoff, jumpFrames, dashFrames, chargeFrames, boostFrames, swordFrames);
         AssetDatabase.SaveAssets();
         Debug.Log($"[KosKos] Koşu animasyonu oyuncuya bağlandı: {frames.Length} kare, {FramesPerSecond} fps." +
             (jumpFrames != null ? $" Zıplama: koşu {TakeoffRunFrame} + {jumpFrames.Length} kare." : "") +
             (jumpFrames != null && dashFrames != null ? $" Atılma: {dashFrames.Length} kare." : "") +
-            (jumpFrames != null && chargeFrames != null ? $" Boost şarjı: {chargeFrames.Length} + {boostFrames.Length} kare." : ""));
+            (jumpFrames != null && chargeFrames != null ? $" Boost şarjı: {chargeFrames.Length} + {boostFrames.Length} kare." : "") +
+            (jumpFrames != null && swordFrames != null ? $" Kılıç: {swordFrames.Length} kare." : ""));
     }
 
     private static bool IsChargeFrame(Sprite sprite) =>
@@ -138,7 +150,8 @@ public static class PlayerRunAnimationSetup
 
     private static AnimationClip CreateOrUpdateClip(Sprite[] frames)
     {
-        var clip = new AnimationClip { frameRate = FramesPerSecond };
+        // Ad dosya adıyla aynı olmalı: CopySerialized adı da kopyalar, boş kalırsa Unity "Main Object Name" uyarısı verir
+        var clip = new AnimationClip { name = System.IO.Path.GetFileNameWithoutExtension(ClipPath), frameRate = FramesPerSecond };
         var binding = EditorCurveBinding.PPtrCurve("", typeof(SpriteRenderer), "m_Sprite");
         // Unity son kareyi kendiliğinden bir kare süresi gösterir; sona ilk kareyi tekrar eklemek döngüde takılma (çift kare) yapar
         var keys = new ObjectReferenceKeyframe[frames.Length];
@@ -173,7 +186,7 @@ public static class PlayerRunAnimationSetup
     }
 
     private static void SetupPlayerPrefab(Sprite firstFrame, AnimatorController controller, Sprite takeoff, Sprite[] jumpFrames, Sprite[] dashFrames,
-        Sprite[] chargeFrames, Sprite[] boostFrames)
+        Sprite[] chargeFrames, Sprite[] boostFrames, Sprite[] swordFrames)
     {
         GameObject root = PrefabUtility.LoadPrefabContents(PlayerPrefabPath);
         try
@@ -229,6 +242,13 @@ public static class PlayerRunAnimationSetup
                 Sprite[] chargePose = chargeFrames != null && takeoff != null ? chargeFrames.Append(takeoff).ToArray() : chargeFrames;
                 AssignPose(so, "chargeTransitionFrames", "chargeHoldFrame", chargePose);
                 AssignPose(so, "boostTransitionFrames", "boostHoldFrame", boostFrames);
+                // Kılıç kareleri sırayla (1-5); yoksa boş bırakılır
+                SerializedProperty swordProperty = so.FindProperty("swordFrames");
+                swordProperty.arraySize = swordFrames != null ? swordFrames.Length : 0;
+                for (int i = 0; i < swordProperty.arraySize; i++)
+                {
+                    swordProperty.GetArrayElementAtIndex(i).objectReferenceValue = swordFrames[i];
+                }
                 so.FindProperty("runStateName").stringValue = controller.layers[0].stateMachine.defaultState.name;
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
