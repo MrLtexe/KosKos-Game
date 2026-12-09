@@ -79,6 +79,7 @@ public class SwordAttack : MonoBehaviour
     public bool Unlocked { get; set; } = true;
     // Savuşturma açık mı? Bölümün AbilityLoadout'undan PlayerLoadout tarafından ayarlanır
     public bool ParryUnlocked { get; set; }
+    public bool IsHitStopping => isHitStopping;
 
     private const int MaxHitsPerQuery = 16;
     // Kılıç izi yayındaki dilim sayısı (fazlası = daha pürüzsüz eğri)
@@ -100,6 +101,9 @@ public class SwordAttack : MonoBehaviour
     private float attackStartTime = float.NegativeInfinity;
     private bool dashRefreshedThisSwing;
     private Coroutine hitStopCoroutine;
+    private bool isHitStopping;
+    private float hitStopSavedTimeScale = 1f;
+    private float hitStopEndUnscaledTime;
 
     // Kılıç izi: her karede yeniden çizilen hilal ağı ve görünmeye başladığı an
     private Mesh slashMesh;
@@ -123,11 +127,7 @@ public class SwordAttack : MonoBehaviour
 
     private void OnDestroy()
     {
-        if (hitStopCoroutine != null)
-        {
-            StopCoroutine(hitStopCoroutine);
-            Time.timeScale = 1f;
-        }
+        CancelHitStop();
         if (slashMesh != null) Destroy(slashMesh);
         if (slashMaterial != null) Destroy(slashMaterial);
     }
@@ -279,10 +279,10 @@ public class SwordAttack : MonoBehaviour
                 }
             }
 
-            // Havada gerçek bir isabet atılmayı yeniler (vuruş başına bir kez yeterli)
+            // Havada gerçek bir isabet atılmayı ve bekleme süresini anında yeniler (vuruş başına bir kez yeterli)
             if (counted && !motor.IsGrounded && !dashRefreshedThisSwing)
             {
-                dash.RefreshAirDash();
+                dash.RefreshAirDash(resetCooldown: true);
                 dashRefreshedThisSwing = true;
             }
         }
@@ -310,36 +310,59 @@ public class SwordAttack : MonoBehaviour
 
     private void TriggerHitStop(float duration)
     {
-        if (hitStopCoroutine != null) StopCoroutine(hitStopCoroutine);
-        hitStopCoroutine = StartCoroutine(HitStopRoutine(duration));
+        if (duration <= 0f) return;
+
+        // Aynı savuruşta birden fazla hedefe vurulursa mevcut donma süresini uzat, timeScale'i ezme
+        if (isHitStopping)
+        {
+            hitStopEndUnscaledTime = Mathf.Max(hitStopEndUnscaledTime, Time.unscaledTime + duration);
+            return;
+        }
+
+        // Menü duraklatması veya diyalog açıksa (timeScale zaten 0 ise) donma rutini karıştırmasın
+        if (Time.timeScale <= 0f) return;
+
+        hitStopSavedTimeScale = Time.timeScale;
+        hitStopEndUnscaledTime = Time.unscaledTime + duration;
+        isHitStopping = true;
+        Time.timeScale = 0f;
+        hitStopCoroutine = StartCoroutine(HitStopRoutine());
     }
 
-    private IEnumerator HitStopRoutine(float duration)
+    private IEnumerator HitStopRoutine()
     {
-        // Menü duraklatması veya diyalog açıksa (timeScale zaten 0 ise) donma rutini karıştırmasın
-        if (Time.timeScale <= 0f) yield break;
+        while (Time.unscaledTime < hitStopEndUnscaledTime)
+        {
+            yield return null;
+        }
+        EndHitStop();
+    }
 
-        float prevScale = Time.timeScale;
-        Time.timeScale = 0f;
-        yield return new WaitForSecondsRealtime(duration);
+    public void CancelHitStop()
+    {
+        if (!isHitStopping) return;
+        if (hitStopCoroutine != null)
+        {
+            StopCoroutine(hitStopCoroutine);
+        }
+        EndHitStop();
+    }
 
+    private void EndHitStop()
+    {
+        isHitStopping = false;
+        hitStopCoroutine = null;
         // Eğer arayüz/menü duraklatması gelmediyse önceki hıza döndür
         if (Mathf.Approximately(Time.timeScale, 0f))
         {
-            Time.timeScale = prevScale;
+            Time.timeScale = hitStopSavedTimeScale;
         }
-        hitStopCoroutine = null;
     }
 
     // Ölümde iz anında kaybolur
     private void OnDied()
     {
-        if (hitStopCoroutine != null)
-        {
-            StopCoroutine(hitStopCoroutine);
-            Time.timeScale = 1f;
-            hitStopCoroutine = null;
-        }
+        CancelHitStop();
         EndAttack();
         SetVisual(false);
     }

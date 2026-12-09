@@ -18,6 +18,12 @@ public class DashAbility : MonoBehaviour
     [Tooltip("İki atılma arasındaki bekleme süresi (sn); yerde ve havada geçerli. Havada ayrıca tek atılma hakkı vardır (yere değince / vuruşla yenilenir).")]
     [SerializeField] private float dashCooldown = 0.5f;
 
+    [Tooltip("Erken basılan atılma girdisini gerçek zamanlı saklama süresi (sn).")]
+    [SerializeField] private float dashBufferTime = 0.12f;
+
+    [Tooltip("Açıksa kılıç vuruş donması (hit stop) sürerken dash'e basıldığında donma kesilir ve atılma anında başlar.")]
+    [SerializeField] private bool cancelHitStopOnDash = true;
+
     [Header("Sıyrılganlık")]
     [Tooltip("Sıyrılganlık ile içinden geçilebilen layer'lar (Phaseable). Kalın duvarlar bu layer'da OLMAMALI.")]
     [SerializeField] private LayerMask phaseableLayers;
@@ -54,6 +60,7 @@ public class DashAbility : MonoBehaviour
     private PlayerMotor motor;
     private PlayerInputReader input;
     private PlayerDeath death;
+    private SwordAttack sword;
 
     private bool airDashAvailable = true;
     private bool isPhasing;
@@ -62,6 +69,7 @@ public class DashAbility : MonoBehaviour
     private float dodgeGraceEndTime = float.NegativeInfinity;
     private float lastDashTime = float.NegativeInfinity;
     private float phaseVisualUntil = float.NegativeInfinity;
+    private float bufferedUntil = float.NegativeInfinity;
     // Zipline'dan düşünce yere inene kadar atılma yok
     private bool blockedUntilLanded;
 
@@ -70,6 +78,7 @@ public class DashAbility : MonoBehaviour
         motor = GetComponent<PlayerMotor>();
         input = GetComponent<PlayerInputReader>();
         death = GetComponent<PlayerDeath>();
+        sword = GetComponent<SwordAttack>();
         if (playerAudioSource == null) playerAudioSource = GetComponent<AudioSource>();
     }
 
@@ -91,15 +100,32 @@ public class DashAbility : MonoBehaviour
 
     private void OnDashPressed()
     {
+        if (!TryDash())
+        {
+            bufferedUntil = Time.unscaledTime + dashBufferTime;
+        }
+    }
+
+    private bool TryDash()
+    {
         // Duvar koşusunda atılma yok
-        if (IsDashing || death.IsDead || blockedUntilLanded || motor.IsWallRunning) return;
+        if (IsDashing || death.IsDead || blockedUntilLanded || motor.IsWallRunning) return false;
+
+        bool hitStopping = sword != null && sword.IsHitStopping;
+        if (Time.timeScale <= 0f && (!hitStopping || !cancelHitStopOnDash)) return false;
 
         // Bekleme süresi her atılmaya uygulanır; havada ayrıca atılma hakkı gerekir
-        if (Time.time < lastDashTime + dashCooldown) return;
+        if (Time.time < lastDashTime + dashCooldown) return false;
         bool grounded = motor.IsGrounded;
-        if (!grounded && !airDashAvailable) return;
+        if (!grounded && !airDashAvailable) return false;
 
-        if (!motor.TryAcquireControl(this)) return;
+        if (!motor.TryAcquireControl(this)) return false;
+
+        if (hitStopping && cancelHitStopOnDash)
+        {
+            sword.CancelHitStop();
+        }
+        bufferedUntil = float.NegativeInfinity;
 
         lastDashTime = Time.time;
         if (!grounded) airDashAvailable = false;
@@ -120,11 +146,16 @@ public class DashAbility : MonoBehaviour
         }
 
         motor.SetVelocity(new Vector3(dashSpeed, 0f, 0f));
+        return true;
     }
 
     private void FixedUpdate()
     {
-        if (!IsDashing) return;
+        if (!IsDashing)
+        {
+            if (Time.unscaledTime <= bufferedUntil) TryDash();
+            return;
+        }
 
         bool insideWall = isPhasing && motor.OverlapsAny(phaseableLayers);
         if (insideWall) MarkPhasedThrough();
@@ -152,6 +183,7 @@ public class DashAbility : MonoBehaviour
             isPhasing = false;
         }
         motor.ReleaseControl(this);
+        if (Time.unscaledTime <= bufferedUntil) TryDash();
     }
 
     // Duvarın ya da düşman mermisinin içinden geçildi: karakter kısa süre yarı saydam görünür (mermiler de çağırır)
@@ -161,9 +193,11 @@ public class DashAbility : MonoBehaviour
     }
 
     // Kılıç havada bir şeye vurduğunda da çağrılır
-    public void RefreshAirDash()
+    public void RefreshAirDash(bool resetCooldown = false)
     {
         airDashAvailable = true;
+        if (resetCooldown) lastDashTime = float.NegativeInfinity;
+        if (Time.unscaledTime <= bufferedUntil) TryDash();
     }
 
     // Zipline'dan düşüş: yere inene kadar atılma kapalı (kılıç isabeti de açmaz)
@@ -185,6 +219,7 @@ public class DashAbility : MonoBehaviour
         // Ölümde ek koruma süresi ve saydamlık taşınmaz
         dodgeGraceEndTime = float.NegativeInfinity;
         phaseVisualUntil = float.NegativeInfinity;
+        bufferedUntil = float.NegativeInfinity;
     }
 
     private void OnRespawned()
@@ -192,6 +227,7 @@ public class DashAbility : MonoBehaviour
         airDashAvailable = true;
         lastDashTime = float.NegativeInfinity;
         dodgeGraceEndTime = float.NegativeInfinity;
+        bufferedUntil = float.NegativeInfinity;
         blockedUntilLanded = false;
     }
 }
