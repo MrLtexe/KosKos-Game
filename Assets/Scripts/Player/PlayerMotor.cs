@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using UnityEngine;
 
 // Oyuncunun Rigidbody'sini süren TEK script.
@@ -22,6 +23,14 @@ public class PlayerMotor : MonoBehaviour
     [Tooltip("Boost başlangıç hız fazlası bu oranda azaldığında kırılabilir duvarları kırma etkisi biter (0-1). 0.8 = %80 azaldığında (son %20'de) duvar kırılamaz.")]
     [Range(0f, 1f)]
     [SerializeField] private float breakableBoostDecayLimit = 0.8f;
+
+    [Tooltip("Kırılabilir bir nesneye çarpıp kırdığında yatay hızdan düşülecek momentum kaybı (birim/sn). Hız koşu hızının altına düşmez.")]
+    [Min(0f)]
+    [SerializeField] private float breakableSpeedLoss = 4f;
+
+    [Tooltip("Kırılabilir bir nesneye çarpıp kırdığında oyunun anlık donma (hit stop) süresi (sn). 0 = kapalı.")]
+    [Min(0f)]
+    [SerializeField] private float breakableHitStopDuration = 0.045f;
 
     [Header("Yerçekimi")]
     [Tooltip("Karaktere uygulanan özel yerçekimi (birim/sn²). Yüksek değer = daha keskin zıplama.")]
@@ -72,6 +81,7 @@ public class PlayerMotor : MonoBehaviour
             return remainingRatio > 1f - breakableBoostDecayLimit;
         }
     }
+    public bool IsHitStopping => isHitStopping;
     // Düşmanların hedef önü nişan alması için
     public Vector3 Velocity => rb.linearVelocity;
     // Fizik konumu (interpolasyonsuz); zipline gibi konum takibi yapan yetenekler için
@@ -91,6 +101,10 @@ public class PlayerMotor : MonoBehaviour
     private CapsuleCollider capsule;
     private float currentSpeed;
     private float boostPeakExcess;
+    private Coroutine hitStopCoroutine;
+    private bool isHitStopping;
+    private float hitStopSavedTimeScale = 1f;
+    private float hitStopEndUnscaledTime;
     private object controlOwner;
     private bool frozen;
     private bool rewinding;
@@ -133,6 +147,10 @@ public class PlayerMotor : MonoBehaviour
 
         currentSpeed = runSpeed;
     }
+
+    private void OnDisable() => CancelHitStop();
+
+    private void OnDestroy() => CancelHitStop();
 
     private void FixedUpdate()
     {
@@ -229,6 +247,24 @@ public class PlayerMotor : MonoBehaviour
         }
     }
 
+    private void ApplyBreakMomentumLoss()
+    {
+        if (breakableSpeedLoss <= 0f) return;
+
+        currentSpeed = Mathf.Max(runSpeed, currentSpeed - breakableSpeedLoss);
+        if (currentSpeed <= runSpeed + BoostEpsilon)
+        {
+            boostPeakExcess = 0f;
+        }
+
+        if (controlOwner == null)
+        {
+            Vector3 v = rb.linearVelocity;
+            v.x = currentSpeed;
+            rb.linearVelocity = v;
+        }
+    }
+
     private void OnCollisionEnter(Collision collision) => CheckFrontalHit(collision);
     private void OnCollisionStay(Collision collision) => CheckFrontalHit(collision);
 
@@ -250,7 +286,15 @@ public class PlayerMotor : MonoBehaviour
             {
                 if (breakable != null)
                 {
-                    breakable.Break();
+                    if (!breakable.IsBroken)
+                    {
+                        breakable.Break();
+                        ApplyBreakMomentumLoss();
+                        if (breakableHitStopDuration > 0f)
+                        {
+                            TriggerHitStop(breakableHitStopDuration);
+                        }
+                    }
                     return;
                 }
 
@@ -413,8 +457,60 @@ public class PlayerMotor : MonoBehaviour
     // isKinematic kullanılmaz (Continuous çarpışma modu ile uyumsuz).
     public void SetFrozen(bool value)
     {
+        if (value) CancelHitStop();
         frozen = value;
         rb.linearVelocity = Vector3.zero;
+    }
+
+    public void TriggerHitStop(float duration)
+    {
+        if (duration <= 0f) return;
+
+        // Mevcut donma sürerken yeni bir tetikleme gelirse süreyi uzat, timeScale'i ezme
+        if (isHitStopping)
+        {
+            hitStopEndUnscaledTime = Mathf.Max(hitStopEndUnscaledTime, Time.unscaledTime + duration);
+            return;
+        }
+
+        // Menü duraklatması veya diyalog açıksa (timeScale zaten 0 ise) donma rutini karıştırmasın
+        if (Time.timeScale <= 0f) return;
+
+        hitStopSavedTimeScale = Time.timeScale;
+        hitStopEndUnscaledTime = Time.unscaledTime + duration;
+        isHitStopping = true;
+        Time.timeScale = 0f;
+        hitStopCoroutine = StartCoroutine(HitStopRoutine());
+    }
+
+    private IEnumerator HitStopRoutine()
+    {
+        while (Time.unscaledTime < hitStopEndUnscaledTime)
+        {
+            yield return null;
+        }
+        EndHitStop();
+    }
+
+    public void CancelHitStop()
+    {
+        if (!isHitStopping) return;
+        if (hitStopCoroutine != null)
+        {
+            StopCoroutine(hitStopCoroutine);
+        }
+        EndHitStop();
+    }
+
+    private void EndHitStop()
+    {
+        isHitStopping = false;
+        hitStopCoroutine = null;
+        // Eğer arayüz/menü duraklatması gelmediyse önceki hıza döndür
+        if (Mathf.Approximately(Time.timeScale, 0f))
+        {
+            Time.timeScale = hitStopSavedTimeScale;
+        }
     }
 
     // Geri sarma sırasında çarpışma, interpolasyon ve fizik güncellemesini devre dışı bırakır

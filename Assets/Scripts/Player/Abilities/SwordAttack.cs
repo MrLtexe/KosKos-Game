@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Collections.Generic;
 using DG.Tweening;
 using UnityEngine;
@@ -82,7 +81,7 @@ public class SwordAttack : MonoBehaviour
     public bool Unlocked { get; set; } = true;
     // Savuşturma açık mı? Bölümün AbilityLoadout'undan PlayerLoadout tarafından ayarlanır
     public bool ParryUnlocked { get; set; }
-    public bool IsHitStopping => isHitStopping;
+    public bool IsHitStopping => motor != null && motor.IsHitStopping;
 
     private const int MaxHitsPerQuery = 16;
     // Kılıç izi yayındaki dilim sayısı (fazlası = daha pürüzsüz eğri)
@@ -103,10 +102,6 @@ public class SwordAttack : MonoBehaviour
 
     private float attackStartTime = float.NegativeInfinity;
     private bool dashRefreshedThisSwing;
-    private Coroutine hitStopCoroutine;
-    private bool isHitStopping;
-    private float hitStopSavedTimeScale = 1f;
-    private float hitStopEndUnscaledTime;
 
     // Kılıç izi: her karede yeniden çizilen hilal ağı ve görünmeye başladığı an
     private Mesh slashMesh;
@@ -317,53 +312,12 @@ public class SwordAttack : MonoBehaviour
 
     private void TriggerHitStop(float duration)
     {
-        if (duration <= 0f) return;
-
-        // Aynı savuruşta birden fazla hedefe vurulursa mevcut donma süresini uzat, timeScale'i ezme
-        if (isHitStopping)
-        {
-            hitStopEndUnscaledTime = Mathf.Max(hitStopEndUnscaledTime, Time.unscaledTime + duration);
-            return;
-        }
-
-        // Menü duraklatması veya diyalog açıksa (timeScale zaten 0 ise) donma rutini karıştırmasın
-        if (Time.timeScale <= 0f) return;
-
-        hitStopSavedTimeScale = Time.timeScale;
-        hitStopEndUnscaledTime = Time.unscaledTime + duration;
-        isHitStopping = true;
-        Time.timeScale = 0f;
-        hitStopCoroutine = StartCoroutine(HitStopRoutine());
-    }
-
-    private IEnumerator HitStopRoutine()
-    {
-        while (Time.unscaledTime < hitStopEndUnscaledTime)
-        {
-            yield return null;
-        }
-        EndHitStop();
+        if (motor != null) motor.TriggerHitStop(duration);
     }
 
     public void CancelHitStop()
     {
-        if (!isHitStopping) return;
-        if (hitStopCoroutine != null)
-        {
-            StopCoroutine(hitStopCoroutine);
-        }
-        EndHitStop();
-    }
-
-    private void EndHitStop()
-    {
-        isHitStopping = false;
-        hitStopCoroutine = null;
-        // Eğer arayüz/menü duraklatması gelmediyse önceki hıza döndür
-        if (Mathf.Approximately(Time.timeScale, 0f))
-        {
-            Time.timeScale = hitStopSavedTimeScale;
-        }
+        if (motor != null) motor.CancelHitStop();
     }
 
     // Ölümde iz anında kaybolur

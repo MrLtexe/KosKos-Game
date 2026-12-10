@@ -1538,6 +1538,9 @@ MonoBehaviour:
   airDeceleration: 1.5
   minAirSpeed: 5
   boostDecayRate: 8
+  breakableBoostDecayLimit: 0.8
+  breakableSpeedLoss: 0
+  breakableHitStopDuration: 0.045
   gravity: 40
   groundLayers:
     serializedVersion: 2
@@ -2079,7 +2082,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoostGhostTrail
   spawnInterval: 0.045
-  trailDuration: 0.8
+  fadeStartDelay: 0.5
   stepGhostCounts: 020000000300000005000000
   poolSize: 10
   ghostColor: {r: 1, g: 1, b: 1, a: 1}
