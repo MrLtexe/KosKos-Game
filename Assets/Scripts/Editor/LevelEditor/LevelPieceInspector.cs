@@ -23,6 +23,7 @@ public static class LevelPieceInspector
         // Tavan zeminden 5 yukarıda: yükseklik ölçeği onu da yukarı iterdi; tavanın yerini taşıyarak ayarlayın
         { "MetalCeiling", new BaseSize(10f, 0f) },
         { "MetalWall", new BaseSize(10f, 7f) },
+        { "Spike", new BaseSize(1f, 0.5f) },
         { "KillZone", new BaseSize(40f, 0f) }
     };
 

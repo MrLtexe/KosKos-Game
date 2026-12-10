@@ -19,6 +19,10 @@ public class PlayerMotor : MonoBehaviour
     [Tooltip("Boost ile koşu hızının üstüne çıkan hızın saniyede ne kadar azaldığı (birim/sn²).")]
     [SerializeField] private float boostDecayRate = 8f;
 
+    [Tooltip("Boost başlangıç hız fazlası bu oranda azaldığında kırılabilir duvarları kırma etkisi biter (0-1). 0.8 = %80 azaldığında (son %20'de) duvar kırılamaz.")]
+    [Range(0f, 1f)]
+    [SerializeField] private float breakableBoostDecayLimit = 0.8f;
+
     [Header("Yerçekimi")]
     [Tooltip("Karaktere uygulanan özel yerçekimi (birim/sn²). Yüksek değer = daha keskin zıplama.")]
     [SerializeField] private float gravity = 40f;
@@ -59,6 +63,15 @@ public class PlayerMotor : MonoBehaviour
     public float RunSpeed => runSpeed;
     public bool IsControlLocked => controlOwner != null;
     public bool IsBoosted => currentSpeed > runSpeed + BoostEpsilon;
+    public bool CanBreakWalls
+    {
+        get
+        {
+            if (!IsBoosted || boostPeakExcess <= BoostEpsilon) return false;
+            float remainingRatio = (currentSpeed - runSpeed) / boostPeakExcess;
+            return remainingRatio > 1f - breakableBoostDecayLimit;
+        }
+    }
     // Düşmanların hedef önü nişan alması için
     public Vector3 Velocity => rb.linearVelocity;
     // Fizik konumu (interpolasyonsuz); zipline gibi konum takibi yapan yetenekler için
@@ -77,6 +90,7 @@ public class PlayerMotor : MonoBehaviour
     private Rigidbody rb;
     private CapsuleCollider capsule;
     private float currentSpeed;
+    private float boostPeakExcess;
     private object controlOwner;
     private bool frozen;
     private bool rewinding;
@@ -127,8 +141,16 @@ public class PlayerMotor : MonoBehaviour
         // Önce zemin kontrolü: Landed içinde tetiklenen zıplama aşağıdaki hız hesabında kaybolmasın
         UpdateGrounded();
 
-        // Kontrol kilidi bir yetenekteyse (ör. atılma) hızı o yetenek belirler
-        if (controlOwner != null) return;
+        // Kontrol kilidi bir yetenekteyse (ör. atılma, jet-çanta) hızı o yetenek belirler;
+        // ancak boost fazlası sönmeye devam eder (kilitli yetenekler boost'u ve IsBoosted durumunu dondurmasın)
+        if (controlOwner != null)
+        {
+            if (currentSpeed > runSpeed)
+            {
+                DecayBoostSpeed(Time.fixedDeltaTime);
+            }
+            return;
+        }
 
         UpdateHorizontalSpeed(Time.fixedDeltaTime);
 
@@ -184,7 +206,7 @@ public class PlayerMotor : MonoBehaviour
         if (currentSpeed > runSpeed)
         {
             // Boost fazlası (yerde veya havada) yavaşça koşu hızına iner
-            currentSpeed = Mathf.MoveTowards(currentSpeed, runSpeed, boostDecayRate * dt);
+            DecayBoostSpeed(dt);
         }
         else if (IsGrounded)
         {
@@ -198,6 +220,15 @@ public class PlayerMotor : MonoBehaviour
         }
     }
 
+    private void DecayBoostSpeed(float dt)
+    {
+        currentSpeed = Mathf.MoveTowards(currentSpeed, runSpeed, boostDecayRate * dt);
+        if (currentSpeed <= runSpeed + BoostEpsilon)
+        {
+            boostPeakExcess = 0f;
+        }
+    }
+
     private void OnCollisionEnter(Collision collision) => CheckFrontalHit(collision);
     private void OnCollisionStay(Collision collision) => CheckFrontalHit(collision);
 
@@ -205,8 +236,8 @@ public class PlayerMotor : MonoBehaviour
     {
         if (frozen || rewinding) return;
 
-        // Boost'luyken kırılabilire önden çarpmak onu kırar (D.3), ölüm olmaz
-        Breakable breakable = IsBoosted ? collision.collider.GetComponentInParent<Breakable>() : null;
+        // Boost duvar kırma eşiği içindeyken kırılabilire önden çarpmak onu kırar (D.3), ölüm olmaz
+        Breakable breakable = CanBreakWalls ? collision.collider.GetComponentInParent<Breakable>() : null;
 
         // Ayak seviyesi: tavan modunda kapsülün üst ucu
         float feetY = IsCeilingMode ? capsule.bounds.max.y : capsule.bounds.min.y;
@@ -238,10 +269,24 @@ public class PlayerMotor : MonoBehaviour
         rb.linearVelocity = v;
     }
 
+    // Havada kılıç isabeti gibi ufak yukarı sıçratmalar: karakter zaten bundan daha hızlı yükseliyorsa hızını kesmez.
+    public void HopUp(float height)
+    {
+        if (height <= 0f) return;
+        Vector3 v = rb.linearVelocity;
+        float targetUp = Mathf.Sqrt(2f * gravity * height);
+        if (v.y * upSign < targetUp)
+        {
+            v.y = upSign * targetUp;
+            rb.linearVelocity = v;
+        }
+    }
+
     // Boost gibi anlık hız artışları; fazlası boostDecayRate ile söner
     public void AddSpeed(float amount)
     {
         currentSpeed += amount;
+        if (currentSpeed > runSpeed) boostPeakExcess = currentSpeed - runSpeed;
     }
 
     // İstenen yöne fırlatma (sapan, zipline sonu). Yatay hız motorun koşu hızına yazılır,
@@ -249,6 +294,7 @@ public class PlayerMotor : MonoBehaviour
     public void Launch(Vector3 velocity)
     {
         currentSpeed = Mathf.Max(0f, velocity.x);
+        boostPeakExcess = Mathf.Max(0f, currentSpeed - runSpeed);
         rb.linearVelocity = new Vector3(currentSpeed, velocity.y, 0f);
     }
 
@@ -404,6 +450,7 @@ public class PlayerMotor : MonoBehaviour
         rb.position = position;
         transform.position = position;
         currentSpeed = runSpeed;
+        boostPeakExcess = 0f;
         controlOwner = null;
         rb.excludeLayers = 0;
         ExitSurfaceModes();

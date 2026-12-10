@@ -48,6 +48,7 @@ public static class LevelKitBuilder
             ceiling.AddComponent<MetalCeiling>();
         }),
         P(GroundCategory, "MetalWall", (r, l) => C.MetalWallBetween(r, "MetalWall", -5f, 5f, 0f, 7f)),
+        P(GroundCategory, "Spike", (r, l) => SpikeAt(r)),
 
         P(EnemiesCategory, "Turret", (r, l) => DE.Turret(r, l, "Turret", 0f, DE.TurretBullet(l))),
         P(EnemiesCategory, "Drone", (r, l) => DE.Drone(r, l, "Drone", 0f, 5f, DE.DroneBullet(l), 10f)),
@@ -94,6 +95,40 @@ public static class LevelKitBuilder
         pickup.GetComponent<Collider>().isTrigger = true;
         pickup.AddComponent<SwordUnlockTrigger>();
         U.Colorize(pickup, new Color(1f, 0.8f, 0.2f));
+    }
+
+    // Diken engeli: 3 kırmızı diş + koyu taban + hafif affedici tetik kutusu (kök zemin çizgisinde, y=0)
+    private static void SpikeAt(Transform parent)
+    {
+        var toothColor = new Color(0.9f, 0.15f, 0.15f);
+        float[] offsets = { -0.31f, 0f, 0.31f };
+        for (int i = 0; i < offsets.Length; i++)
+        {
+            GameObject tooth = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            tooth.name = $"Tooth_{i + 1}";
+            UnityEngine.Object.DestroyImmediate(tooth.GetComponent<Collider>());
+            tooth.transform.SetParent(parent, false);
+            tooth.transform.localPosition = new Vector3(offsets[i], 0.24f, 0f);
+            tooth.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+            tooth.transform.localScale = new Vector3(0.26f, 0.26f, 0.35f);
+            U.Colorize(tooth, toothColor);
+        }
+
+        GameObject baseBar = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        baseBar.name = "Base";
+        UnityEngine.Object.DestroyImmediate(baseBar.GetComponent<Collider>());
+        baseBar.transform.SetParent(parent, false);
+        baseBar.transform.localPosition = new Vector3(0f, 0.06f, 0f);
+        baseBar.transform.localScale = new Vector3(1f, 0.12f, 0.5f);
+        U.Colorize(baseBar, new Color(0.25f, 0.25f, 0.28f));
+
+        var hazard = new GameObject("Hazard");
+        hazard.transform.SetParent(parent, false);
+        var col = hazard.AddComponent<BoxCollider>();
+        col.isTrigger = true;
+        col.center = new Vector3(0f, 0.2f, 0f);
+        col.size = new Vector3(0.85f, 0.4f, U.LevelDepth);
+        hazard.AddComponent<Spike>();
     }
 
     private static Piece P(string category, string name, Action<Transform, U.Layers> build)

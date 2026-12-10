@@ -49,6 +49,9 @@ public class SwordAttack : MonoBehaviour
     [Tooltip("Hedefe vurduğunda oyunun anlık donma (hit stop) süresi (sn). 1-2 kare için ~0.035 - 0.05 sn.")]
     [SerializeField] private float hitStopDuration = 0.045f;
 
+    [Tooltip("Havada bir hedefe vurulduğunda karakteri yukarı sıçratma yüksekliği (birim; normal zıplama 3). 0 = kapalı.")]
+    [SerializeField] private float airHitHopHeight = 1f;
+
     [Header("Geçici Görsel")]
     [Tooltip("GEÇİCİ: vuruş görseli. Oyunda bunun üstünde hilal şeklinde beyaz bir kılıç izi çizilir. Animasyon gelince kaldırılacak. Boş bırakılabilir.")]
     [SerializeField] private Renderer hitboxVisual;
@@ -282,6 +285,10 @@ public class SwordAttack : MonoBehaviour
             // Havada gerçek bir isabet atılmayı ve bekleme süresini anında yeniler (vuruş başına bir kez yeterli)
             if (counted && !motor.IsGrounded && !dashRefreshedThisSwing)
             {
+                if (airHitHopHeight > 0f && !motor.IsControlLocked)
+                {
+                    motor.HopUp(airHitHopHeight);
+                }
                 dash.RefreshAirDash(resetCooldown: true);
                 dashRefreshedThisSwing = true;
             }

@@ -20,6 +20,8 @@ public class BoostChargeAbility : MonoBehaviour
 
     // 0 = adım yok (şarj başladı veya bitti), 1..N = ulaşılan adım. Animator buna bağlanacak.
     public event Action<int> ChargeStepChanged;
+    // Şarj bırakılıp boost fırlayışı başladığında ulaşılan adım numarasıyla tetiklenir
+    public event Action<int> BoostLaunched;
 
     public bool IsCharging { get; private set; }
     public int CurrentStep { get; private set; }
@@ -70,7 +72,11 @@ public class BoostChargeAbility : MonoBehaviour
         EndCharge();
 
         // Adım 1'e ulaşmadan bırakılırsa boost yok, koşu devam eder
-        if (reachedStep > 0) motor.AddSpeed(stepBoosts[reachedStep - 1]);
+        if (reachedStep > 0)
+        {
+            motor.AddSpeed(stepBoosts[reachedStep - 1]);
+            BoostLaunched?.Invoke(reachedStep);
+        }
     }
 
     private void FixedUpdate()
