@@ -52,6 +52,9 @@ public class SwordAttack : MonoBehaviour
     [SerializeField] private float airHitHopHeight = 1f;
 
     [Header("Geçici Görsel")]
+    [Tooltip("GEÇİCİ: beyaz hilal kılıç izi gösterilsin mi? Kılıç animasyonu geldiği için şimdilik kapalı; isabet ve parry etkilenmez.")]
+    [SerializeField] private bool showSlash = false;
+
     [Tooltip("GEÇİCİ: vuruş görseli. Oyunda bunun üstünde hilal şeklinde beyaz bir kılıç izi çizilir. Animasyon gelince kaldırılacak. Boş bırakılabilir.")]
     [SerializeField] private Renderer hitboxVisual;
 
@@ -330,7 +333,7 @@ public class SwordAttack : MonoBehaviour
 
     private void SetVisual(bool visible)
     {
-        slashVisible = visible && slashMesh != null;
+        slashVisible = visible && showSlash && slashMesh != null;
         if (hitboxVisual == null) return;
 
         if (slashVisible)

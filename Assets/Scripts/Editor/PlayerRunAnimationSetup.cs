@@ -11,7 +11,7 @@ using UnityEngine;
 //    geçiş = 4, düşüş = 5 (3. kare kullanılmaz). Atılma kareleri (Assets/Player/dash try): geçiş = 1-3, tutulan kare = 4.
 //    Boost şarjı kareleri (Assets/Player/charge dash): adı "CHARGE" ile başlayanlar şarj (kademeye göre: başta 1, 1. kademe 2, 2. kademe 3,
 //    3. kademe koşu 3), diğerleri bırakınca gösterilen boost kareleri (geçiş = DASH 3, tutulan = DASH 4).
-//    Kılıç kareleri (Assets/Player/sword): 1-5, kılıç tuşuna basınca bir kez sırayla.
+//    Kılıç kareleri (Assets/Player/yeni sword, "big sword 1-5"): 1-5, kılıç tuşuna basınca bir kez sırayla.
 //    Kareler kullanıcının verdiği gibidir; hiçbir kare eklenmez / çoğaltılmaz.
 //    Kareler değişince tekrar çalıştırmak yeterli; her şeyi günceller.
 public static class PlayerRunAnimationSetup
@@ -26,8 +26,10 @@ public static class PlayerRunAnimationSetup
     private const string ChargePrefix = "CHARGE";
     private const int ChargeFrameCount = 3;
     private const int BoostFrameCount = 2;
-    private const string SwordFolder = "Assets/Player/sword";
+    private const string SwordFolder = "Assets/Player/yeni sword";
     private const int SwordFrameCount = 5;
+    // Denenip vazgeçilen ayrı kılıç savurma nesnesi; prefab'da kaldıysa setup siler
+    private const string OldSwordSwingName = "SwordSwing";
     // Zıplamaya geçiş karesi: koşunun 3. karesi
     private const int TakeoffRunFrame = 3;
     private const string ClipPath = FrameFolder + "/Run.anim";
@@ -38,6 +40,10 @@ public static class PlayerRunAnimationSetup
 
     // Kare tuvali 2730 piksel yüksek, karakter ~2200 piksel: 1000 piksel = 1 birim → karakter ~2.2 birim (kapsül 2)
     private const float PixelsPerUnit = 1000f;
+    // Referans tuval (yatay, 4096 x 2730). Farklı boyutlu tuvaller (ör. dikey 2730 x 4096) çizim bu tuvale
+    // genişliğe göre sığdırılıp dikeyde ortalanmış kabul edilerek aynı boyda ve aynı zemin çizgisinde gösterilir
+    private const float RefCanvasWidth = 4096f;
+    private const float RefCanvasHeight = 2730f;
     private const int MaxTextureSize = 2048;
     private const float FramesPerSecond = 12f;
     // Kapsülün tabanı (merkezden 1 birim aşağı): sprite'ın alt-orta pivotu buraya oturur
@@ -122,7 +128,9 @@ public static class PlayerRunAnimationSetup
             var importer = (TextureImporter)AssetImporter.GetAtPath(path);
             importer.textureType = TextureImporterType.Sprite;
             importer.spriteImportMode = SpriteImportMode.Single;
-            importer.spritePixelsPerUnit = PixelsPerUnit;
+            // Tuval genişliği her zaman 4.096 birim: dikey tuvalde küçültülmüş çizim de koşu kareleriyle aynı boyda görünür
+            importer.GetSourceTextureWidthAndHeight(out int width, out int height);
+            importer.spritePixelsPerUnit = PixelsPerUnit * width / RefCanvasWidth;
             importer.mipmapEnabled = false;
             importer.alphaIsTransparency = true;
             importer.filterMode = FilterMode.Bilinear;
@@ -132,8 +140,19 @@ public static class PlayerRunAnimationSetup
 
             var settings = new TextureImporterSettings();
             importer.ReadTextureSettings(settings);
-            // Tüm karelerin tuvali aynı: alt-orta pivot = karakterin yere bastığı çizgi
-            settings.spriteAlignment = (int)SpriteAlignment.BottomCenter;
+            // Pivot = referans tuvalin alt kenarı (karakterin yere bastığı çizgi). Referans tuvalde bu alt-orta noktadır;
+            // dikey tuvalde referans tuval dikeyde ortalandığı için alt kenarı tuvalin biraz yukarısındadır
+            float refHeightInCanvas = width * RefCanvasHeight / RefCanvasWidth;
+            float pivotY = Mathf.Max(0f, (height - refHeightInCanvas) * 0.5f / height);
+            if (pivotY < 0.001f)
+            {
+                settings.spriteAlignment = (int)SpriteAlignment.BottomCenter;
+            }
+            else
+            {
+                settings.spriteAlignment = (int)SpriteAlignment.Custom;
+                settings.spritePivot = new Vector2(0.5f, pivotY);
+            }
             importer.SetTextureSettings(settings);
             importer.SaveAndReimport();
         }
@@ -256,6 +275,9 @@ public static class PlayerRunAnimationSetup
             {
                 Object.DestroyImmediate(spriteAnimator);
             }
+
+            Transform oldSwing = visual.Find(OldSwordSwingName);
+            if (oldSwing != null) Object.DestroyImmediate(oldSwing.gameObject);
 
             // Kapsül görünmez olur; çarpıştırıcısı ve tüm fizik aynen kalır
             var capsuleRenderer = root.GetComponent<MeshRenderer>();
