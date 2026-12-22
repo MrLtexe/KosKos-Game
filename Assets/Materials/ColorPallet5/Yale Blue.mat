@@ -21,10 +21,11 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Yale Blue
-  m_Shader: {fileID: -6465566751694194690, guid: 4c9b8a0f1be4be1489a303c7580989e1, type: 3}
+  m_Shader: {fileID: 4800000, guid: 2d48d3abfaf654247b8c6d1139c4689a, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
+  m_ValidKeywords:
+  - _RIMLIGHT
   m_InvalidKeywords: []
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
@@ -95,13 +96,16 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _AOInfluence: 0.95
     - _AddPrecomputedVelocity: 0
     - _AlphaClip: 0
     - _AlphaToMask: 0
+    - _AmbientInfluence: 0.2
     - _BandCount: 4
     - _Blend: 0
     - _BlendModePreserveSpecular: 1
     - _BumpScale: 1
+    - _CastShadowStrength: 0.52
     - _ClearCoatMask: 0
     - _ClearCoatSmoothness: 0
     - _Cull: 2
@@ -119,13 +123,20 @@ Material:
     - _HALFTONE: 0
     - _HalftoneSoftness: 0.4
     - _HalftoneStrength: 0.8
+    - _LightWrap: 1
     - _Metallic: 0
     - _OcclusionStrength: 1
+    - _OverhangDarkening: 0.14
     - _Parallax: 0.005
     - _QueueControl: 0
     - _QueueOffset: 0
     - _ReceiveShadows: 1
+    - _RimIntensity: 0.35
+    - _RimLightAlign: 0.75
+    - _RimSoftness: 0.02
+    - _RimThreshold: 0.82
     - _SPECULAR: 0
+    - _ShadowSaturation: 1.15
     - _ShadowSoftness: 0.02
     - _ShadowThreshold: 0.1
     - _Smoothness: 0.5
@@ -135,14 +146,20 @@ Material:
     - _SrcBlend: 1
     - _SrcBlendAlpha: 1
     - _Surface: 0
+    - _UseEmission: 0
+    - _UseNormalMap: 0
+    - _UseRimLight: 1
     - _WorkflowMode: 1
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1
     m_Colors:
-    - _BaseColor: {r: 0.015686275, g: 0.28235295, b: 0.38431373, a: 1}
+    - _BaseColor: {r: 0.015686275, g: 0.28235292, b: 0.3843137, a: 1}
     - _Color: {r: 0.015686275, g: 0.28235292, b: 0.3843137, a: 1}
+    - _DeepShadowTint: {r: 0.24, g: 0.2, b: 0.38, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
-    - _ShadowTint: {r: 0.45098037, g: 0.38039213, b: 0.41960776, a: 1}
+    - _MidShadowTint: {r: 0.74, g: 0.72, b: 0.88, a: 1}
+    - _RimColor: {r: 0.88, g: 0.92, b: 1, a: 1}
+    - _ShadowTint: {r: 0.48, g: 0.43, b: 0.64, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
